@@ -57,7 +57,7 @@ fun brand(name: String): Brand {
             key.startsWith("yandex") -> brands[2]
             key.startsWith("openai") -> brands[0]
             key.startsWith("icloud") -> brands[8]
-            key.startsWith("кинопоиск") -> brands[12]
+            key.startsWith("kinopoisk") -> brands[12]
             else -> Brand(name, "", Color(swatches[Math.floorMod(key.hashCode(), swatches.size)]))
         }
 }

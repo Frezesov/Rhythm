@@ -60,9 +60,9 @@ fun type(size: Int, color: Color, weight: Int) = TextStyle(
 )
 
 @Composable
-fun Txt(text: String, size: Int = 15, color: Color = C.ink, weight: Int = 600, mod: Modifier = Modifier,
+fun Txt(text: String, size: Int = 15, color: Color = C.ink, weight: Int = 600, modifier: Modifier = Modifier,
         lines: Int = Int.MAX_VALUE, center: Boolean = false, fit: Boolean = false) {
-    BasicText(text, mod, type(size, color, weight).copy(textAlign = if (center) TextAlign.Center else TextAlign.Start),
+    BasicText(text, modifier, type(size, color, weight).copy(textAlign = if (center) TextAlign.Center else TextAlign.Start),
         overflow = TextOverflow.Ellipsis, maxLines = lines,
         autoSize = if (fit) TextAutoSize.StepBased(10.sp, size.sp, 1.sp) else null)
 }
@@ -118,8 +118,8 @@ fun Gap(h: Int = 12) = Spacer(Modifier.height(h.dp))
 fun Space(w: Int = 10) = Spacer(Modifier.width(w.dp))
 
 @Composable
-fun Panel(mod: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(mod.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel), content = content)
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.panel), content = content)
 }
 
 @Composable
@@ -155,7 +155,7 @@ fun Segments(options: List<String>, index: Int, choose: (Int) -> Unit) {
 fun Bar(title: String, back: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) { Round("back", W("Назад", "Back"), onTap = back); Space(12) }
-        Txt(title, if (back != null) 21 else 28, weight = 800, mod = Modifier.weight(1f), lines = 1, fit = true)
+        Txt(title, if (back != null) 21 else 28, weight = 800, modifier = Modifier.weight(1f), lines = 1, fit = true)
         actions()
     }
 }
@@ -188,4 +188,3 @@ fun Confirm(title: String, body: String, action: String, cancel: () -> Unit, acc
         confirmButton = { TextButton(onClick = accept) { Txt(action, 15, C.red, 800) } },
         dismissButton = { TextButton(onClick = cancel) { Txt(W("Отмена", "Cancel"), 15, C.purple, 700) } })
 }
-

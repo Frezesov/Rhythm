@@ -35,6 +35,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -106,9 +108,11 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
             }
             LaunchedEffect(Unit) {
-                while (true) {
-                    store.today = LocalDate.now()
-                    delay(30_000)
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        store.today = LocalDate.now()
+                        delay(30_000)
+                    }
                 }
             }
             CompositionLocalProvider(LocalColors provides remember(dark) { Palette(dark) },
@@ -261,4 +265,3 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
         }
     }
 }
-

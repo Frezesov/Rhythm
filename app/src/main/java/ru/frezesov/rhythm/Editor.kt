@@ -34,10 +34,10 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.window.Dialog
 
 @Composable
-private fun Field(value: String, hint: String, set: (String) -> Unit, mod: Modifier = Modifier,
+private fun Field(value: String, hint: String, set: (String) -> Unit, modifier: Modifier = Modifier,
                   amount: Boolean = false, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val focus = LocalFocusManager.current
-    Row(mod.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(C.panel).padding(14.dp, 0.dp),
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(C.panel).padding(14.dp, 0.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { leading(); Space() }
         BasicTextField(value, set, Modifier.weight(1f).semantics { contentDescription = hint }
@@ -63,7 +63,7 @@ private fun Field(value: String, hint: String, set: (String) -> Unit, mod: Modif
 private fun Choice(title: String, choices: List<String>, index: Int, close: () -> Unit, choose: (Int) -> Unit) {
     Dialog(onDismissRequest = close) {
         Panel {
-            Txt(title, 19, weight = 800, mod = Modifier.padding(19.dp))
+            Txt(title, 19, weight = 800, modifier = Modifier.padding(19.dp))
             Line()
             LazyColumn(Modifier.heightIn(max = 410.dp)) {
                 items(choices.size) { i ->
@@ -101,7 +101,7 @@ private fun Catalog(cancel: () -> Unit, use: (Brand) -> Unit) {
                     Row(Modifier.fillMaxWidth().clickable { use(b) }.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Logo(b.name, 37)
                         Space(12)
-                        Txt(b.name, 15, weight = 800, mod = Modifier.weight(1f))
+                        Txt(b.name, 15, weight = 800, modifier = Modifier.weight(1f))
                         Txt(b.plan, 13, C.subtle)
                     }
                 }

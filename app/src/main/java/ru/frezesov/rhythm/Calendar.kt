@@ -29,7 +29,7 @@ import androidx.compose.ui.window.Dialog
 fun MonthBar(month: YearMonth, move: (YearMonth) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Round("back", W("Предыдущий месяц", "Previous month"), Color.Transparent) { move(month.minusMonths(1)) }
-        Txt(W.month(month), 17, weight = 800, mod = Modifier.weight(1f), center = true, lines = 1, fit = true)
+        Txt(W.month(month), 17, weight = 800, modifier = Modifier.weight(1f), center = true, lines = 1, fit = true)
         Round("go", W("Следующий месяц", "Next month"), Color.Transparent) { move(month.plusMonths(1)) }
     }
 }
@@ -118,7 +118,7 @@ fun CalendarPage(ledger: Ledger, open: (Subscription) -> Unit) {
         Gap(15)
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt(selected?.let { W.date(it, true) } ?: W("Платежи за месяц", "Monthly schedule"), 18, weight = 800,
-                mod = Modifier.weight(1f))
+                modifier = Modifier.weight(1f))
             if (selected != null || month != YearMonth.from(today)) {
                 val current = YearMonth.from(today)
                 TextButton(onClick = {
@@ -154,7 +154,7 @@ fun Entry(s: Subscription, subtitle: String, value: Long, currency: Money, green
             Txt(subtitle, 12, if (green) C.green else C.subtle, 600)
         }
         Space(5)
-        Txt(W.amount(value, currency), 15, weight = 800, mod = Modifier.widthIn(max = 110.dp), lines = 1, fit = true)
+        Txt(W.amount(value, currency), 15, weight = 800, modifier = Modifier.widthIn(max = 110.dp), lines = 1, fit = true)
     }
 }
 

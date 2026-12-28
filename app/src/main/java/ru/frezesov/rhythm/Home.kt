@@ -79,7 +79,7 @@ fun DueTag(s: Subscription, detail: Boolean = false) {
         s.due <= today.plusDays(3) -> C.purple
         else -> if (detail) C.purple else C.subtle
     }
-    Txt(W.countdown(s.due, today), if (detail) 14 else 12, tint, 700, lines = 1)
+    Txt(W.countdown(s.due, today), if (detail) 14 else 12, tint, 700, lines = if (s.due < today) 2 else 1, fit = true)
 }
 
 @Composable
@@ -135,7 +135,7 @@ fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscript
         item("title") {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, top = 14.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Txt(W("Активные", "Active"), 19, weight = 800, mod = Modifier.weight(1f))
+                Txt(W("Активные", "Active"), 19, weight = 800, modifier = Modifier.weight(1f))
                 Box {
                     Row(Modifier.clip(CircleShape).clickable { menu = true }.padding(9.dp, 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {

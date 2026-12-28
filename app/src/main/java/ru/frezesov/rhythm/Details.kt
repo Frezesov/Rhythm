@@ -68,14 +68,17 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                 if (!s.archived) Action(W("Отметить оплату", "Mark as paid"), "check", tap = pay)
                 else Action(W("Восстановить", "Restore"), "undo", tap = archive)
                 Gap(22)
-                Txt(W("История оплат", "Payment history"), 18, weight = 800, mod = Modifier.padding(start = 4.dp))
+                Txt(W("История оплат", "Payment history"), 18, weight = 800, modifier = Modifier.padding(start = 4.dp))
                 Gap(9)
                 if (history.isEmpty()) Panel {
                     Txt(W("Здесь пока нет оплат", "No payments yet"), 14, C.subtle, 600, Modifier.padding(16.dp))
                 }
             }
             itemsIndexed(history, key = { _, p -> p.id }) { i, p ->
-                Row(Modifier.fillMaxWidth().background(C.panel).padding(14.dp, 11.dp),
+                val top = if (i == 0) 20.dp else 0.dp
+                val bottom = if (i == history.lastIndex) 20.dp else 0.dp
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, bottom, bottom))
+                    .background(C.panel).padding(14.dp, 11.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Txt(W.date(p.date, true), 14, weight = 700)

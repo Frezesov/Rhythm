@@ -28,8 +28,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import kotlin.math.*
 
 @Composable
-fun Waves(mod: Modifier = Modifier) {
-    Canvas(mod) {
+fun Waves(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
         val w = size.width
         val h = size.height
         drawRect(Brush.linearGradient(listOf(Color(0xFF5234D3), Color(0xFF7651F8), Color(0xFF9874FF)),
