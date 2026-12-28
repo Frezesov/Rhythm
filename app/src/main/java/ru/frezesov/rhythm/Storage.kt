@@ -6,14 +6,15 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
 
-class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 1) {
+class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE subscriptions (
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, plan TEXT NOT NULL,
             price INTEGER NOT NULL CHECK(price>0), money TEXT NOT NULL, cycle TEXT NOT NULL,
-            due INTEGER NOT NULL, anchor INTEGER NOT NULL, archived INTEGER NOT NULL)""")
+            due INTEGER NOT NULL, anchor INTEGER NOT NULL, archived INTEGER NOT NULL,
+            reminder INTEGER, reminded_due INTEGER)""")
         db.execSQL("""CREATE TABLE payments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, sub INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
             date INTEGER NOT NULL, due INTEGER NOT NULL, next INTEGER NOT NULL,
@@ -22,19 +23,40 @@ class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 1
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Unsupported schema $oldVersion → $newVersion")
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder INTEGER")
+            db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminded_due INTEGER")
+        }
+    }
+
+    fun subscriptions(): List<Subscription> {
+        val db = readableDatabase
+        val rows = mutableListOf<Subscription>()
+        db.rawQuery("SELECT id,name,plan,price,money,cycle,due,anchor,archived,reminder FROM subscriptions ORDER BY id", null).use {
+            while (it.moveToNext()) rows += Subscription(
+                it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
+                Money.valueOf(it.getString(4)), Cycle.valueOf(it.getString(5)),
+                LocalDate.ofEpochDay(it.getLong(6)), it.getInt(7), it.getInt(8) == 1,
+                if (it.isNull(9)) null else it.getInt(9)
+            )
+        }
+        return rows
+    }
+
+    fun reminded(): Set<Long> = buildSet {
+        readableDatabase.rawQuery("SELECT id FROM subscriptions WHERE due=reminded_due", null).use {
+            while (it.moveToNext()) add(it.getLong(0))
+        }
+    }
+
+    fun markReminded(s: Subscription) {
+        writableDatabase.update("subscriptions", ContentValues().apply { put("reminded_due", s.due.toEpochDay()) },
+            "id=? AND due=?", arrayOf(s.id.toString(), s.due.toEpochDay().toString()))
     }
 
     fun read(): Ledger {
         val db = readableDatabase
-        val rows = mutableListOf<Subscription>()
-        db.rawQuery("SELECT id,name,plan,price,money,cycle,due,anchor,archived FROM subscriptions ORDER BY id", null).use {
-            while (it.moveToNext()) rows += Subscription(
-                it.getLong(0), it.getString(1), it.getString(2), it.getLong(3),
-                Money.valueOf(it.getString(4)), Cycle.valueOf(it.getString(5)),
-                LocalDate.ofEpochDay(it.getLong(6)), it.getInt(7), it.getInt(8) == 1
-            )
-        }
+        val rows = subscriptions()
         val payments = mutableListOf<Payment>()
         db.rawQuery("SELECT id,sub,date,due,next,price,money,cycle,anchor FROM payments ORDER BY id DESC", null).use {
             while (it.moveToNext()) payments += Payment(
@@ -56,6 +78,7 @@ class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 1
             put("due", s.due.toEpochDay())
             put("anchor", s.anchor)
             put("archived", s.archived)
+            put("reminder", s.reminder)
         }
         if (s.id == 0L) writableDatabase.insertOrThrow("subscriptions", null, values)
         else check(writableDatabase.update("subscriptions", values, "id=?", arrayOf(s.id.toString())) == 1)

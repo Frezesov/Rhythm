@@ -22,7 +22,9 @@ data class Subscription(
     val cycle: Cycle = Cycle.MONTH,
     val due: LocalDate,
     val anchor: Int = due.dayOfMonth,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    // null — общий срок, -1 — отключено, 0 — в день оплаты.
+    val reminder: Int? = null
 ) {
     val yearly get() = price * cycle.timesPerYear
 
