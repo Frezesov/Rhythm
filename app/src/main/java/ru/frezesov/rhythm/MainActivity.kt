@@ -1,0 +1,282 @@
+package ru.frezesov.rhythm
+
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import java.time.LocalDate
+import java.time.YearMonth
+
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class Store(app: Application) : AndroidViewModel(app) {
+    private val storage = Storage(app)
+    val prefs = app.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    var data by mutableStateOf<Ledger?>(null)
+        private set
+    var error by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+        private set
+    var today by mutableStateOf(LocalDate.now())
+    var undo by mutableStateOf<Payment?>(null)
+    var feedback by mutableStateOf("")
+
+    init { change() }
+
+    fun change(action: Storage.() -> Unit = {}, done: (Ledger) -> Unit = {}) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    action(storage)
+                    storage.read()
+                }
+                data = updated
+                feedback = ""
+                undo = null
+                done(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("Rhythm", "Database operation failed", e)
+                error = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    override fun onCleared() = storage.close()
+}
+
+class MainActivity : ComponentActivity() {
+    private val store by lazy { ViewModelProvider(this)[Store::class.java] }
+
+    override fun onResume() {
+        super.onResume()
+        store.today = LocalDate.now()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val prefs = store.prefs
+            var lang by remember { mutableIntStateOf(prefs.getInt("language", 0)) }
+            var theme by remember { mutableIntStateOf(prefs.getInt("theme", 0)) }
+            val dark = theme == 2 || theme == 0 && isSystemInDarkTheme()
+            val en = lang == 2 || lang == 0 && LocalConfiguration.current.locales[0].language != "ru"
+            LaunchedEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(style, style)
+            }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    store.today = LocalDate.now()
+                    delay(30_000)
+                }
+            }
+            CompositionLocalProvider(LocalColors provides remember(dark) { Palette(dark) },
+                LocalWords provides remember(en) { Words(en) }, LocalToday provides store.today) {
+                MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = C.purple) else lightColorScheme(primary = C.purple)) {
+                    Box(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding().imePadding()) {
+                        val ledger = store.data
+                        if (ledger != null) {
+                            Rhythm(store, ledger, lang, theme, {
+                                lang = it
+                                prefs.edit().putInt("language", it).apply()
+                            }, {
+                                theme = it
+                                prefs.edit().putInt("theme", it).apply()
+                            })
+                        }
+                        if (store.error) {
+                            AlertDialog(onDismissRequest = { if (ledger != null) store.error = false },
+                                containerColor = C.panel, title = { Txt(W("Ошибка данных", "Storage error"), 19) },
+                                text = { Txt(W("Не удалось прочитать или сохранить данные. Проверь свободное место.",
+                                    "Could not read or save your data. Check free space on the device.")) },
+                                confirmButton = { TextButton(onClick = {
+                                    store.error = false
+                                    if (ledger == null) store.change()
+                                }) { Txt(if (ledger == null) W("Повторить", "Retry") else "OK") } })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang: (Int) -> Unit, appearance: (Int) -> Unit) {
+    var page by rememberSaveable { mutableStateOf("main") }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var subId by rememberSaveable { mutableLongStateOf(0) }
+    var fromArchive by rememberSaveable { mutableStateOf(false) }
+    val selected = ledger.byId[subId]
+    val state = rememberSaveableStateHolder()
+    val list = rememberLazyListState()
+    val archive = ledger.all.filter { it.archived }
+    val scope = rememberCoroutineScope()
+    val w = W
+    val closeDetail = { page = if (fromArchive) "archive" else "main" }
+    val back: () -> Unit = {
+        when (page) {
+            "archive" -> page = "settings"
+            "details" -> closeDetail()
+            "edit" -> page = "details"
+            "main" -> tab = 0
+            else -> page = "main"
+        }
+    }
+    val details: (Subscription) -> Unit = {
+        subId = it.id
+        fromArchive = page == "archive"
+        page = "details"
+    }
+    val add = { page = "add" }
+    val pay: (Subscription) -> Unit = { s ->
+        store.change({ pay(s, LocalDate.now()) }) {
+            store.undo = it.history.first()
+            store.feedback = w("Оплачено", "Paid") + " · " + s.name
+        }
+    }
+    val undo: (Payment) -> Unit = { p ->
+        store.change({ undo(p) }) { store.feedback = w("Оплата отменена", "Payment undone") }
+    }
+    BackHandler(enabled = page != "main" || tab != 0, onBack = back)
+    val titles = listOf(W("Подписки", "Subscriptions"), W("Календарь", "Calendar"), W("Расходы", "Spending"))
+    Box(Modifier.fillMaxSize()) {
+        when (page) {
+            "main" -> Column(Modifier.fillMaxSize()) {
+                Bar(titles[tab]) {
+                    Round("settings", W("Настройки", "Settings")) { page = "settings" }
+                    if (ledger.active.isNotEmpty() || tab != 0) {
+                        Space(8)
+                        Round("add", W("Добавить", "Add"), Color(0xFF704BEE), Color.White, add)
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    state.SaveableStateProvider(tab) {
+                        when (tab) {
+                            0 -> Home(ledger, list, add, details, pay) { tab = 2 }
+                            1 -> CalendarPage(ledger, details)
+                            else -> Expenses(ledger, details)
+                        }
+                    }
+                }
+                Navigation(titles, tab) {
+                    if (tab == it && tab == 0) scope.launch { list.animateScrollToItem(0) }
+                    tab = it
+                }
+            }
+            "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" }, back)
+            "archive" -> Column(Modifier.fillMaxSize()) {
+                Bar(W("Архив", "Archive"), back)
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 6.dp)) {
+                    if (archive.isEmpty()) EmptyNote("archive", W("В архиве пусто", "Nothing archived"))
+                    archive.forEach { s -> SubRow(s, { details(s) }); Gap() }
+                }
+            }
+            "edit", "add" -> Editor(if (page == "edit") selected else null,
+                Money.valueOf(store.prefs.getString("currency", "RUB")!!), store.busy, back) { s ->
+                store.change({ save(s) }) {
+                    store.prefs.edit().putString("currency", s.money.name).apply()
+                    if (page == "add") {
+                        tab = 0
+                        page = "main"
+                        scope.launch { list.scrollToItem(0) }
+                    } else page = "details"
+                }
+            }
+            "details" -> if (selected != null) Details(selected, ledger, back, { page = "edit" },
+                { pay(selected) }, undo, {
+                    store.change({ save(selected.copy(archived = !selected.archived)) }) {
+                        store.feedback = if (selected.archived) w("Подписка восстановлена", "Subscription restored")
+                            else w("Перенесено в архив", "Subscription archived")
+                        closeDetail()
+                    }
+                }, {
+                    store.change({ remove(selected) }) { closeDetail() }
+                })
+        }
+        val p = store.undo
+        val message = store.feedback
+        if (message.isNotEmpty()) {
+            LaunchedEffect(p, message) {
+                delay(if (p == null) 2300 else 5200)
+                store.feedback = ""
+                store.undo = null
+            }
+            Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = if (page == "main") 81.dp else 14.dp)
+                .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF28253F)).clickable {
+                    store.feedback = ""; store.undo = null
+                }.padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph("check", 19, Color(0xFF63E7C3), 2.6f)
+                Space()
+                Column(Modifier.weight(1f)) {
+                    Txt(message, 14, Color.White, 700, lines = 1)
+                    if (p != null) Txt(W("Следующая", "Next") + " · " + W.date(p.next, true), 12,
+                        Color(0xFFD8D6EA), 500, lines = 1, fit = true)
+                }
+                if (p != null) {
+                    Txt(W("Отменить", "Undo"), 14, Color(0xFFD1BFFF), 800,
+                        Modifier.clickable { undo(p) }.padding(6.dp, 8.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Navigation(labels: List<String>, current: Int, select: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(C.panel).padding(6.dp, 5.dp)) {
+        listOf("cards", "calendar", "chart").forEachIndexed { index, icon ->
+            val selected = index == current
+            val color by animateColorAsState(if (selected) C.purple else C.subtle)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).semantics { this.selected = selected }
+                .clickable(role = Role.Tab) { select(index) }.padding(vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(52.dp, 32.dp).background(if (selected) C.soft else Color.Transparent, CircleShape),
+                    contentAlignment = Alignment.Center) { Glyph(icon, 22, color, 2.1f) }
+                Gap(2)
+                Txt(labels[index], 11, color, if (selected) 800 else 600, lines = 1, fit = true)
+            }
+        }
+    }
+}
