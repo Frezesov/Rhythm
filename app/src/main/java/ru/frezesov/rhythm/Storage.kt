@@ -5,8 +5,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import java.time.LocalDate
+import java.time.ZonedDateTime
 
-class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 2) {
+class Storage(context: Context, name: String = "rhythm.db") : SQLiteOpenHelper(context, name, null, 3) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -14,18 +15,34 @@ class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 2
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, plan TEXT NOT NULL,
             price INTEGER NOT NULL CHECK(price>0), money TEXT NOT NULL, cycle TEXT NOT NULL,
             due INTEGER NOT NULL, anchor INTEGER NOT NULL, archived INTEGER NOT NULL,
-            reminder INTEGER, reminded_due INTEGER)""")
+            reminder INTEGER)""")
         db.execSQL("""CREATE TABLE payments (
             id INTEGER PRIMARY KEY AUTOINCREMENT, sub INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
             date INTEGER NOT NULL, due INTEGER NOT NULL, next INTEGER NOT NULL,
             price INTEGER NOT NULL, money TEXT NOT NULL, cycle TEXT NOT NULL, anchor INTEGER NOT NULL)""")
         db.execSQL("CREATE INDEX payment_subscription ON payments(sub)")
+        createReminderHistory(db)
+    }
+
+    private fun createReminderHistory(db: SQLiteDatabase) {
+        // При отмене оплаты можно вернуться к любой из уже показанных дат.
+        db.execSQL("""CREATE TABLE reminder_history (
+            sub INTEGER NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE,
+            due INTEGER NOT NULL,
+            PRIMARY KEY (sub, due)) WITHOUT ROWID""")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminder INTEGER")
-            db.execSQL("ALTER TABLE subscriptions ADD COLUMN reminded_due INTEGER")
+        }
+        if (oldVersion < 3) {
+            createReminderHistory(db)
+            if (oldVersion == 2) {
+                // Сохранённая дата может отличаться от текущей после оплаты или её отмены.
+                db.execSQL("""INSERT INTO reminder_history(sub, due)
+                    SELECT id, reminded_due FROM subscriptions WHERE reminded_due IS NOT NULL""")
+            }
         }
     }
 
@@ -43,15 +60,22 @@ class Storage(context: Context) : SQLiteOpenHelper(context, "rhythm.db", null, 2
         return rows
     }
 
-    fun reminded(): Set<Long> = buildSet {
-        readableDatabase.rawQuery("SELECT id FROM subscriptions WHERE due=reminded_due", null).use {
+    // Оплата или её отмена не должна менять дату между чтением подписок и проверкой отметок.
+    fun planReminders(settings: ReminderSettings, now: ZonedDateTime) = transaction {
+        reminderPlan(subscriptions(), reminded(), settings, now)
+    }
+
+    private fun reminded(): Set<Long> = buildSet {
+        readableDatabase.rawQuery("""SELECT s.id FROM subscriptions AS s
+            JOIN reminder_history AS h ON h.sub=s.id AND h.due=s.due""", null).use {
             while (it.moveToNext()) add(it.getLong(0))
         }
     }
 
     fun markReminded(s: Subscription) {
-        writableDatabase.update("subscriptions", ContentValues().apply { put("reminded_due", s.due.toEpochDay()) },
-            "id=? AND due=?", arrayOf(s.id.toString(), s.due.toEpochDay().toString()))
+        writableDatabase.execSQL("""INSERT OR IGNORE INTO reminder_history(sub, due)
+            SELECT id, due FROM subscriptions WHERE id=? AND due=?""",
+            arrayOf(s.id, s.due.toEpochDay()))
     }
 
     fun read(): Ledger {

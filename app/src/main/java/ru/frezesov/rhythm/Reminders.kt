@@ -85,7 +85,7 @@ object Reminders {
             words("Оплата подписок", "Subscription payments"), NotificationManager.IMPORTANCE_DEFAULT))
 
         val now = ZonedDateTime.now()
-        val plan = reminderPlan(storage.subscriptions(), storage.reminded(), prefs.reminderSettings(), now)
+        val plan = storage.planReminders(prefs.reminderSettings(), now)
         val alarm = context.getSystemService(AlarmManager::class.java)
         val tick = PendingIntent.getBroadcast(context, 0,
             Intent(context, ReminderReceiver::class.java).setAction(TICK), FLAGS)
