@@ -28,7 +28,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 
 @Composable
 fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit, pay: () -> Unit,
-            undo: (Payment) -> Unit, archive: () -> Unit, remove: () -> Unit) {
+            undo: (Payment) -> Unit, archive: () -> Unit, remove: () -> Unit,
+            alerts: ReminderControls, setReminder: (Int?) -> Unit) {
     var confirm by remember { mutableStateOf("") }
     val history = ledger.history.filter { it.sub == s.id }
     val latest = history.firstOrNull()
@@ -62,6 +63,10 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                         }
                         if (s.archived) Txt(W("В архиве","Archived"), 14, C.subtle)
                         else Box(Modifier.widthIn(max = 125.dp)) { DueTag(s, true) }
+                    }
+                    if (!s.archived) {
+                        Line()
+                        ReminderRow(s.reminder, alerts, setReminder)
                     }
                 }
                 Gap()
@@ -106,7 +111,7 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
 
 @Composable
 fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appearance: (Int) -> Unit,
-             archive: () -> Unit, back: () -> Unit) {
+             archive: () -> Unit, reminders: ReminderSettings, openReminders: () -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Bar(W("Настройки", "Settings"), back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -116,13 +121,17 @@ fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appeara
             Label(W("Оформление", "Appearance"))
             Segments(listOf(W("Система", "System"), W("Светлое", "Light"), W("Тёмное", "Dark")), theme, appearance)
             Gap(24)
-            Panel { MenuRow("archive", W("Архив подписок", "Archive"), count.toString(), onTap = archive) }
+            Panel {
+                MenuRow("bell", W("Напоминания", "Reminders"), W.reminder(reminders.days), onTap = openReminders)
+                Line()
+                MenuRow("archive", W("Архив подписок", "Archive"), count.toString(), onTap = archive)
+            }
             Gap(10)
             Txt(W("Подписки в архиве не входят в прогноз расходов. История оплат сохраняется.",
                 "Archived subscriptions are excluded from forecasts. Past payments stay in your history."),
                 13, C.subtle, 500, Modifier.padding(horizontal = 4.dp))
             Gap(28)
-            Txt(W("Ритм · 0.1.0", "Rhythm · 0.1.0"), 14, C.subtle, 700)
+            Txt(W("Ритм", "Rhythm") + " · " + BuildConfig.VERSION_NAME, 14, C.subtle, 700)
             Gap(5)
             Txt(W("Данные хранятся только на этом устройстве. Удаление приложения сотрёт их.",
                 "Your data stays on this device. Uninstalling the app will erase it."), 13, C.subtle, 500)

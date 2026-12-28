@@ -25,6 +25,7 @@ import java.time.YearMonth
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,6 +35,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -56,6 +58,23 @@ class Store(app: Application) : AndroidViewModel(app) {
     var today by mutableStateOf(LocalDate.now())
     var undo by mutableStateOf<Payment?>(null)
     var feedback by mutableStateOf("")
+    var reminderSettings by mutableStateOf(prefs.reminderSettings())
+        private set
+    var notificationsAllowed by mutableStateOf(false)
+        private set
+    var openFromReminder by mutableLongStateOf(0L)
+
+    fun configure(value: ReminderSettings) {
+        reminderSettings = value
+        prefs.saveSettings(value)
+        refreshReminders()
+    }
+
+    fun refreshReminders() {
+        val app = getApplication<Application>()
+        notificationsAllowed = Reminders.allowed(app)
+        viewModelScope.launch(Dispatchers.IO) { Reminders.refresh(app) }
+    }
 
     init { change() }
 
@@ -66,6 +85,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             try {
                 val updated = withContext(Dispatchers.IO) {
                     action(storage)
+                    Reminders.refresh(getApplication())
                     storage.read()
                 }
                 data = updated
@@ -92,10 +112,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         store.today = LocalDate.now()
+        store.refreshReminders()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        store.openFromReminder = intent.getLongExtra(Reminders.OPEN, 0)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) store.openFromReminder = intent.getLongExtra(Reminders.OPEN, 0)
         enableEdgeToEdge()
         setContent {
             val prefs = store.prefs
@@ -123,10 +150,11 @@ class MainActivity : ComponentActivity() {
                         if (ledger != null) {
                             Rhythm(store, ledger, lang, theme, {
                                 lang = it
-                                prefs.edit().putInt("language", it).apply()
+                                prefs.edit { putInt("language", it) }
+                                store.refreshReminders()
                             }, {
                                 theme = it
-                                prefs.edit().putInt("theme", it).apply()
+                                prefs.edit { putInt("theme", it) }
                             })
                         }
                         if (store.error) {
@@ -158,10 +186,11 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     val archive = ledger.all.filter { it.archived }
     val scope = rememberCoroutineScope()
     val w = W
+    val alerts = reminderControls(store)
     val closeDetail = { page = if (fromArchive) "archive" else "main" }
     val back: () -> Unit = {
         when (page) {
-            "archive" -> page = "settings"
+            "archive", "reminders" -> page = "settings"
             "details" -> closeDetail()
             "edit" -> page = "details"
             "main" -> tab = 0
@@ -174,6 +203,17 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
         page = "details"
     }
     val add = { page = "add" }
+    LaunchedEffect(store.openFromReminder) {
+        val target = store.openFromReminder
+        if (target > 0) {
+            store.openFromReminder = 0
+            ledger.byId[target]?.takeUnless { it.archived }?.let {
+                fromArchive = false
+                subId = it.id
+                page = "details"
+            }
+        }
+    }
     val pay: (Subscription) -> Unit = { s ->
         store.change({ pay(s, LocalDate.now()) }) {
             store.undo = it.history.first()
@@ -208,7 +248,9 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                     }
                 }
             }
-            "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" }, back)
+            "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" },
+                store.reminderSettings, { page = "reminders" }, back)
+            "reminders" -> ReminderScreen(alerts, ledger, store::configure, back)
             "archive" -> Column(Modifier.fillMaxSize()) {
                 Bar(W("Архив", "Archive"), back)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 6.dp)) {
@@ -217,9 +259,9 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                 }
             }
             "edit", "add" -> Editor(if (page == "edit") selected else null,
-                Money.valueOf(store.prefs.getString("currency", "RUB")!!), store.busy, back) { s ->
+                Money.valueOf(store.prefs.getString("currency", "RUB")!!), store.busy, back, alerts) { s ->
                 store.change({ save(s) }) {
-                    store.prefs.edit().putString("currency", s.money.name).apply()
+                    store.prefs.edit { putString("currency", s.money.name) }
                     if (page == "add") {
                         tab = 0
                         page = "main"
@@ -227,8 +269,8 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                     } else page = "details"
                 }
             }
-            "details" -> if (selected != null) Details(selected, ledger, back, { page = "edit" },
-                { pay(selected) }, undo, {
+            "details" -> if (selected != null) key(selected.id) {
+                Details(selected, ledger, back, { page = "edit" }, { pay(selected) }, undo, {
                     store.change({ save(selected.copy(archived = !selected.archived)) }) {
                         store.feedback = if (selected.archived) w("Подписка восстановлена", "Subscription restored")
                             else w("Перенесено в архив", "Subscription archived")
@@ -236,7 +278,8 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                     }
                 }, {
                     store.change({ remove(selected) }) { closeDetail() }
-                })
+                }, alerts) { lead -> store.change({ save(selected.copy(reminder = lead)) }) }
+            }
         }
         val p = store.undo
         val message = store.feedback

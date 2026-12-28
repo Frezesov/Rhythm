@@ -114,13 +114,15 @@ private fun Catalog(cancel: () -> Unit, use: (Brand) -> Unit) {
 }
 
 @Composable
-fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -> Unit, save: (Subscription) -> Unit) {
+fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -> Unit,
+           alerts: ReminderControls, save: (Subscription) -> Unit) {
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var plan by rememberSaveable { mutableStateOf(old?.plan.orEmpty()) }
     var price by rememberSaveable { mutableStateOf(old?.let { priceText(it.price) }.orEmpty()) }
     var money by rememberSaveable { mutableStateOf(old?.money ?: defaultCurrency) }
     var cycle by rememberSaveable { mutableStateOf(old?.cycle ?: Cycle.MONTH) }
     var due by rememberSaveable { mutableStateOf(old?.due ?: LocalDate.now()) }
+    var reminder by rememberSaveable { mutableStateOf(old?.reminder) }
     var picker by rememberSaveable { mutableStateOf("") }
     var validate by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -187,6 +189,8 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 MenuRow("calendar", W("Оплата", "Due date"), W.date(due, true)) { picker = "date" }
                 Line()
                 MenuRow("repeat", W("Повтор", "Repeat"), W.cycle(cycle)) { picker = "cycle" }
+                Line()
+                ReminderRow(reminder, alerts) { reminder = it }
             }
             Gap()
             if (validate && (amount == null || name.isBlank())) {
@@ -207,7 +211,8 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 validate = true
                 if (name.isNotBlank() && amount != null) {
                     val anchor = if (old != null && due == old.due && cycle == old.cycle) old.anchor else due.dayOfMonth
-                    save(Subscription(old?.id ?: 0L, name.trim(), plan.trim(), amount, money, cycle, due, anchor, old?.archived == true))
+                    save(Subscription(old?.id ?: 0L, name.trim(), plan.trim(), amount, money, cycle, due, anchor,
+                        archived = old?.archived == true, reminder = reminder))
                 }
             }
         }

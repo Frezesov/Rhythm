@@ -55,6 +55,14 @@ class Words(val en: Boolean) {
     fun count(n: Int) = if (en) "$n " + if (n == 1) "subscription" else "subscriptions"
         else "$n " + plural(n, "подписка", "подписки", "подписок")
 
+    fun reminder(days: Int?): String = when (days) {
+        null -> this("Как в настройках", "Use default")
+        SILENT -> this("Выкл.", "Off")
+        0 -> this("В день оплаты", "On the due date")
+        else -> if (en) "$days " + (if (days == 1) "day" else "days") + " before"
+            else "За $days " + plural(days, "день", "дня", "дней")
+    }
+
     fun countdown(day: LocalDate, today: LocalDate): String {
         val days = ChronoUnit.DAYS.between(today, day).toInt()
         val n = kotlin.math.abs(days)

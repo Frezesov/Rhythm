@@ -1,4 +1,12 @@
 <resources>
+    <style name="RhythmClockLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#6746E8</item>
+        <item name="android:colorControlActivated">#6746E8</item>
+    </style>
+    <style name="RhythmClockDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#AC99FF</item>
+        <item name="android:colorControlActivated">#AC99FF</item>
+    </style>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F5F6FA</item>
         <item name="android:windowLightStatusBar">true</item>

@@ -61,4 +61,23 @@ class ReminderTest {
         val date = item.copy(due = LocalDate.of(2028, 3, 22), reminder = 22)
         assertEquals(LocalDate.of(2028, 2, 29), plan(date, at = start).next?.toLocalDate())
     }
+
+    @Test fun inheritedAndOverriddenDatesAfterEditing() {
+        val later = item.copy(due = item.due.plusDays(2))
+        assertEquals(now.plusDays(2), plan(later).next)
+        assertEquals(now.plusDays(4), plan(later.copy(reminder = 1)).next)
+        assertTrue(plan(later.copy(reminder = 365)).ready.isNotEmpty())
+        assertTrue(plan(later.copy(reminder = 366)).ready.isEmpty())
+    }
+
+    @Test fun localizedLabels() {
+        val ru = Words(false)
+        val en = Words(true)
+        assertEquals("За 21 день", ru.reminder(21))
+        assertEquals("За 12 дней", ru.reminder(12))
+        assertEquals("За 3 дня", ru.reminder(3))
+        assertEquals("On the due date", en.reminder(0))
+        assertEquals("1 day before", en.reminder(1))
+        assertEquals("2 days before", en.reminder(2))
+    }
 }
