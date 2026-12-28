@@ -140,7 +140,7 @@ fun CalendarPage(ledger: Ledger, open: (Subscription) -> Unit) {
                     e.paid?.money ?: e.sub.money, e.paid != null) { open(e.sub) }
             }
         }
-        Gap(22)
+        Spacer(Modifier.height(dockClearance))
     }
 }
 

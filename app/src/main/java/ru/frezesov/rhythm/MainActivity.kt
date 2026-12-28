@@ -191,7 +191,10 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                         Round("add", W("Добавить", "Add"), Color(0xFF704BEE), Color.White, add)
                     }
                 }
-                Box(Modifier.weight(1f)) {
+                FloatingNavigation(titles, tab, { next ->
+                    if (tab == next && tab == 0) scope.launch { list.animateScrollToItem(0) }
+                    tab = next
+                }) {
                     state.SaveableStateProvider(tab) {
                         when (tab) {
                             0 -> Home(ledger, list, add, details, pay) { tab = 2 }
@@ -199,10 +202,6 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                             else -> Expenses(ledger, details)
                         }
                     }
-                }
-                Navigation(titles, tab) {
-                    if (tab == it && tab == 0) scope.launch { list.animateScrollToItem(0) }
-                    tab = it
                 }
             }
             "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" }, back)
@@ -243,7 +242,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                 store.feedback = ""
                 store.undo = null
             }
-            Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = if (page == "main") 81.dp else 14.dp)
+            Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = if (page == "main") 89.dp else 14.dp)
                 .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF28253F)).clickable {
                     store.feedback = ""; store.undo = null
                 }.padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,20 +262,3 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     }
 }
 
-@Composable
-private fun Navigation(labels: List<String>, current: Int, select: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(C.panel).padding(6.dp, 5.dp)) {
-        listOf("cards", "calendar", "chart").forEachIndexed { index, icon ->
-            val selected = index == current
-            val color by animateColorAsState(if (selected) C.purple else C.subtle)
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).semantics { this.selected = selected }
-                .clickable(role = Role.Tab) { select(index) }.padding(vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(52.dp, 32.dp).background(if (selected) C.soft else Color.Transparent, CircleShape),
-                    contentAlignment = Alignment.Center) { Glyph(icon, 22, color, 2.1f) }
-                Gap(2)
-                Txt(labels[index], 11, color, if (selected) 800 else 600, lines = 1, fit = true)
-            }
-        }
-    }
-}

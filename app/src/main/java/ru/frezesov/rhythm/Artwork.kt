@@ -115,6 +115,7 @@ fun Welcome(add: () -> Unit) {
             Gap(26)
             Action(W("Добавить подписку", "Add subscription"), "add", tap = add)
             Gap(40)
+            Spacer(Modifier.height(dockClearance))
         }
     }
 }

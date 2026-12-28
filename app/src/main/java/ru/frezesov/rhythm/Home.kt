@@ -130,7 +130,7 @@ fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscript
         2 -> ledger.active.sortedWith(compareBy<Subscription> { it.money }.thenByDescending { it.price })
         else -> ledger.active
     }
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(16.dp, 6.dp, 16.dp, 22.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(16.dp, 6.dp, 16.dp, dockClearance)) {
         item("total") { Overview(ledger, annual, { annual = it }, expenses) }
         item("title") {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, top = 14.dp, bottom = 5.dp),

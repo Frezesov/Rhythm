@@ -79,7 +79,7 @@ fun Expenses(ledger: Ledger, open: (Subscription) -> Unit) {
                 "Based on active plans and 52 weeks per year. The monthly average is the annual cost divided by 12."),
                 12, C.subtle, 500, Modifier.padding(4.dp))
         }
-        Gap(15)
+        Spacer(Modifier.height(dockClearance))
     }
 }
 
