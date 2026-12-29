@@ -187,6 +187,9 @@ class MainActivity : ComponentActivity() {
 private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang: (Int) -> Unit, appearance: (Int) -> Unit) {
     var page by rememberSaveable { mutableStateOf("main") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var annual by rememberSaveable { mutableStateOf(false) }
+    var currency by rememberSaveable { mutableStateOf<Money?>(null) }
+    var breakdown by rememberSaveable { mutableIntStateOf(0) }
     var subId by rememberSaveable { mutableLongStateOf(0) }
     var origin by rememberSaveable { mutableStateOf("main") }
     val selected = ledger.byId[subId]
@@ -266,11 +269,17 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                             (fadeIn(tween(190, 25)) + slideInHorizontally(tween(230)) { direction * it / 12 }) togetherWith
                                 (fadeOut(tween(115)) + slideOutHorizontally(tween(155)) { -direction * it / 16 })
                         }) { current ->
-                            state.SaveableStateProvider(current) {
+                            state.SaveableStateProvider(if (current == 2) "expenses-$breakdown" else current) {
                                 when (current) {
-                                    0 -> Home(ledger, list, add, details, pay) { tab = 2 }
+                                    0 -> Home(ledger, list, add, details, pay) { year, unit ->
+                                        annual = year
+                                        currency = unit
+                                        state.removeState("expenses-$breakdown")
+                                        breakdown++
+                                        tab = 2
+                                    }
                                     1 -> CalendarPage(ledger, details)
-                                    else -> Expenses(ledger, details, store)
+                                    else -> Expenses(ledger, details, store, annual, currency)
                                 }
                             }
                         }

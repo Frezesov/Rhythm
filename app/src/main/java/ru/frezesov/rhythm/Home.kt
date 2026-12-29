@@ -30,13 +30,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 
 @Composable
-private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit, expenses: () -> Unit) {
+private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit, expenses: (Boolean, Money) -> Unit) {
     val subs = ledger.active
     val currencies = remember(ledger) { subs.map { it.money }.distinct().sorted() }
     val many = currencies.size > 2
     var preferred by rememberSaveable { mutableStateOf<Money?>(null) }
     val selected = preferred?.takeIf { it in currencies } ?: currencies.first()
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable(onClick = expenses)) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable { expenses(annual, selected) }) {
         Waves(Modifier.matchParentSize(), annual)
         Column(Modifier.fillMaxWidth().padding(20.dp, 17.dp, 18.dp, 19.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -201,7 +201,7 @@ fun SubRow(s: Subscription, onOpen: () -> Unit, onPaid: (() -> Unit)? = null) {
 
 @Composable
 fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscription) -> Unit,
-         pay: (Subscription) -> Unit, expenses: () -> Unit) {
+         pay: (Subscription) -> Unit, expenses: (Boolean, Money) -> Unit) {
     if (ledger.active.isEmpty()) return Welcome(add)
     var annual by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableIntStateOf(0) }

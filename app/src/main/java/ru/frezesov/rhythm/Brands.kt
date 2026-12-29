@@ -97,7 +97,7 @@ fun String.limited(max: Int): String {
 }
 
 @Composable
-fun Logo(name: String, size: Int = 44, modifier: Modifier = Modifier) {
+fun Logo(name: String, size: Int, modifier: Modifier = Modifier) {
     val b = remember(name) { brand(name) }
     val color = if (name.isBlank()) C.accent else b.bg
     Box(modifier.size(size.dp).background(Brush.linearGradient(listOf(

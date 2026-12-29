@@ -92,9 +92,30 @@ class BackupTest {
             val before = db.snapshot()
             db.writableDatabase.execSQL("""CREATE TRIGGER test_fail BEFORE INSERT ON payments
                 BEGIN SELECT RAISE(ABORT, 'test'); END""")
-            assertTrue(runCatching { db.restore(original) }.exceptionOrNull() is SQLiteException)
+            var writes = 0
+            assertTrue(runCatching { db.restore(original) { writes++ } }.exceptionOrNull() is SQLiteException)
+            assertEquals(0, writes)
             assertEquals(before.ledger, db.read())
             assertEquals(before.marks, db.snapshot().marks)
+        }
+    }
+
+    @Test fun failedRecoveryWriteDoesNotReplaceCurrentData() {
+        val source = example()
+        Storage(context, name).use { db ->
+            db.save(Subscription(name = "Later", price = 100, due = day))
+            val current = db.snapshot()
+            val error = runCatching {
+                db.restore(source) { previous ->
+                    assertEquals(current.ledger, previous.ledger)
+                    throw java.io.IOException("No space")
+                }
+            }.exceptionOrNull()
+            assertTrue(error is java.io.IOException)
+            assertEquals(current.ledger, db.read())
+            assertEquals(current.marks, db.snapshot().marks)
+            db.restore(source) { assertEquals(current.ledger, it.ledger) }
+            assertEquals(source.ledger, db.read())
         }
     }
 

@@ -28,8 +28,8 @@ import java.time.YearMonth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 
 data class Palette(val dark: Boolean, val style: Accent = Accent.IRIS) {
     val bg = if (dark) Color(0xFF101016) else Color(0xFFF5F5FB)
@@ -50,7 +50,9 @@ val LocalToday = compositionLocalOf { LocalDate.now() }
 val C @Composable get() = LocalColors.current
 val W @Composable get() = LocalWords.current
 val today @Composable get() = LocalToday.current
-val compactRows @Composable get() = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.17f
+val compactRows @Composable get() = with(LocalDensity.current) {
+    LocalWindowInfo.current.containerSize.width.toDp() < 360.dp || fontScale > 1.17f
+}
 
 @OptIn(ExperimentalTextApi::class)
 val manrope = FontFamily(*(4..8).map {

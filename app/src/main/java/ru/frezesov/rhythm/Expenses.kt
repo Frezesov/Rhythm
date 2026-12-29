@@ -24,11 +24,11 @@ private data class Cost(val sub: Subscription, val value: Long, val detail: Stri
 private data class Slice(val color: Color, val amount: Long, val rows: List<Cost>)
 
 @Composable
-fun Expenses(ledger: Ledger, open: (Subscription) -> Unit, store: Store) {
-    var mode by rememberSaveable { mutableIntStateOf(0) }
+fun Expenses(ledger: Ledger, open: (Subscription) -> Unit, store: Store, annual: Boolean, initialCurrency: Money?) {
+    var mode by rememberSaveable { mutableIntStateOf(if (annual) 1 else 0) }
     val current = YearMonth.from(today)
     var month by rememberSaveable { mutableStateOf(current) }
-    var currency by rememberSaveable { mutableStateOf<Money?>(null) }
+    var currency by rememberSaveable { mutableStateOf(initialCurrency) }
     var byCategory by rememberSaveable { mutableStateOf(false) }
     var edit by rememberSaveable { mutableStateOf<Money?>(null) }
     val words = W

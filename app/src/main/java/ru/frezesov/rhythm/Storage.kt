@@ -191,9 +191,10 @@ class Storage(private val context: Context, name: String = "rhythm.db") : SQLite
         Backup(Instant.now(), read(), marks)
     }
 
-    fun restore(backup: Backup) {
+    fun restore(backup: Backup, protectPrevious: ((Backup) -> Unit)? = null) {
         backup.validate()
         transaction {
+            val previous = if (protectPrevious != null) snapshot() else null
             delete("subscriptions", null, null)
             delete("budgets", null, null)
             val data = backup.ledger
@@ -210,6 +211,9 @@ class Storage(private val context: Context, name: String = "rhythm.db") : SQLite
             }
             data.budgets.forEach { (currency, amount) -> setBudget(currency, amount) }
             setReminders(data.reminders)
+            // Если вставка не удалась, предыдущая локальная копия остаётся доступной.
+            // Ошибка при записи самой копии также отменит замену данных.
+            if (previous != null) protectPrevious?.invoke(previous)
         }
     }
 

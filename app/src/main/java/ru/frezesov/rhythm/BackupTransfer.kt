@@ -130,9 +130,7 @@ class BackupTransfer(
         run(TransferStatus.RESTORE_ERROR, {
             // От уведомления по старой базе не должна остаться отметка в новой базе с тем же id.
             synchronized(Reminders) {
-                val previous = storage.snapshot()
-                recovery.save(previous)
-                storage.restore(source)
+                storage.restore(source, recovery::save)
                 Reminders.afterRestore(app)
             }
         }) {
