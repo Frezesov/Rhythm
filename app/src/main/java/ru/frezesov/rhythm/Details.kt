@@ -111,7 +111,8 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
 
 @Composable
 fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appearance: (Int) -> Unit,
-             archive: () -> Unit, reminders: ReminderSettings, openReminders: () -> Unit, back: () -> Unit) {
+             archive: () -> Unit, reminders: ReminderSettings, openReminders: () -> Unit,
+             backup: () -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Bar(W("Настройки", "Settings"), back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -130,11 +131,15 @@ fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appeara
             Txt(W("Подписки в архиве не входят в прогноз расходов. История оплат сохраняется.",
                 "Archived subscriptions are excluded from forecasts. Past payments stay in your history."),
                 13, C.subtle, 500, Modifier.padding(horizontal = 4.dp))
-            Gap(28)
+            Gap(18)
+            Panel {
+                MenuRow("backup", W("Резервная копия", "Backup & restore"), onTap = backup)
+            }
+            Gap(22)
             Txt(W("Ритм", "Rhythm") + " · " + BuildConfig.VERSION_NAME, 14, C.subtle, 700)
             Gap(5)
-            Txt(W("Данные хранятся только на этом устройстве. Удаление приложения сотрёт их.",
-                "Your data stays on this device. Uninstalling the app will erase it."), 13, C.subtle, 500)
+            Txt(W("Автоматической синхронизации нет. Перед удалением приложения сохрани копию в файл.",
+                "No automatic sync. Export a backup before uninstalling."), 13, C.subtle, 500)
         }
     }
 }

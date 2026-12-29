@@ -9,29 +9,16 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.ZonedDateTime
-
-fun SharedPreferences.reminderSettings() = ReminderSettings(
-    days = getInt("lead_days", SILENT), minutes = getInt("remind_at", DEFAULT_TIME)
-)
-
-fun SharedPreferences.saveSettings(value: ReminderSettings) {
-    edit {
-        putInt("lead_days", value.days)
-        putInt("remind_at", value.minutes)
-    }
-}
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -65,6 +52,15 @@ object Reminders {
             manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    fun afterRestore(context: Context) {
+        runCatching {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.activeNotifications.filter { it.tag?.startsWith(TAG) == true }
+                .forEach { manager.cancel(it.tag, it.id) }
+        }.onFailure { Log.w("Rhythm", "Unable to dismiss previous reminders", it) }
+        refresh(context)
+    }
+
     // Получатель будильника и экран могут запуститься одновременно. Для обоих читаем свежие данные.
     @Synchronized
     fun refresh(context: Context, runningJob: Int? = null) {
@@ -85,7 +81,7 @@ object Reminders {
             words("Оплата подписок", "Subscription payments"), NotificationManager.IMPORTANCE_DEFAULT))
 
         val now = ZonedDateTime.now()
-        val plan = storage.planReminders(prefs.reminderSettings(), now)
+        val plan = storage.planReminders(storage.reminderSettings(), now)
         val alarm = context.getSystemService(AlarmManager::class.java)
         val tick = PendingIntent.getBroadcast(context, 0,
             Intent(context, ReminderReceiver::class.java).setAction(TICK), FLAGS)

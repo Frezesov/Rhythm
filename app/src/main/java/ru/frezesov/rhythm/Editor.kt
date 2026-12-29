@@ -212,7 +212,7 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 if (name.isNotBlank() && amount != null) {
                     val anchor = if (old != null && due == old.due && cycle == old.cycle) old.anchor else due.dayOfMonth
                     save(Subscription(old?.id ?: 0L, name.trim(), plan.trim(), amount, money, cycle, due, anchor,
-                        archived = old?.archived == true, reminder = reminder))
+                        archived = old?.archived == true, reminder = reminder, category = old?.category, note = old?.note.orEmpty()))
                 }
             }
         }

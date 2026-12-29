@@ -58,16 +58,19 @@ class Store(app: Application) : AndroidViewModel(app) {
     var today by mutableStateOf(LocalDate.now())
     var undo by mutableStateOf<Payment?>(null)
     var feedback by mutableStateOf("")
-    var reminderSettings by mutableStateOf(prefs.reminderSettings())
-        private set
+    val reminderSettings get() = data?.reminders ?: ReminderSettings()
     var notificationsAllowed by mutableStateOf(false)
         private set
     var openFromReminder by mutableLongStateOf(0L)
+    val transfer = BackupTransfer(app, storage, viewModelScope) {
+        data = it
+        feedback = ""
+        undo = null
+        openFromReminder = 0
+    }
 
     fun configure(value: ReminderSettings) {
-        reminderSettings = value
-        prefs.saveSettings(value)
-        refreshReminders()
+        change({ setReminders(value) })
     }
 
     fun refreshReminders() {
@@ -79,7 +82,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     init { change() }
 
     fun change(action: Storage.() -> Unit = {}, done: (Ledger) -> Unit = {}) {
-        if (busy) return
+        if (busy || transfer.busy) return
         busy = true
         viewModelScope.launch {
             try {
@@ -190,7 +193,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     val closeDetail = { page = if (fromArchive) "archive" else "main" }
     val back: () -> Unit = {
         when (page) {
-            "archive", "reminders" -> page = "settings"
+            "archive", "reminders", "backup" -> page = "settings"
             "details" -> closeDetail()
             "edit" -> page = "details"
             "main" -> tab = 0
@@ -249,7 +252,8 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                 }
             }
             "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" },
-                store.reminderSettings, { page = "reminders" }, back)
+                store.reminderSettings, { page = "reminders" }, { page = "backup" }, back)
+            "backup" -> BackupScreen(ledger, store.transfer, alerts, back)
             "reminders" -> ReminderScreen(alerts, ledger, store::configure, back)
             "archive" -> Column(Modifier.fillMaxSize()) {
                 Bar(W("Архив", "Archive"), back)

@@ -10,7 +10,24 @@ enum class Cycle(val months: Int, val timesPerYear: Int) {
 
 enum class Money(val symbol: String) {
     RUB("₽"), USD("$"), EUR("€"), KZT("₸"), BYN("Br"), UAH("₴"), GBP("£"), TRY("₺"),
-    CNY("¥"), INR("₹"), GEL("₾"), AMD("֏"), UZS("soʻm"), AED("AED")
+    CNY("¥"), INR("₹"), GEL("₾"), AMD("֏"), UZS("soʻm"), AED("AED"),
+    AZN("₼"), KGS("сом"), MDL("MDL"), TJS("с."), PLN("zł"), CZK("Kč"), RSD("RSD"), CHF("CHF"),
+    CAD("C$"), AUD("A$"), BRL("R$"), MXN("MX$"), JPY("JP¥"), KRW("₩"), THB("฿"), VND("₫"), IDR("Rp")
+}
+
+enum class Category(val ru: String, val en: String) {
+    VIDEO("Кино и видео", "Video"),
+    MUSIC("Музыка", "Music"),
+    AI("Нейросети", "AI"),
+    WORK("Работа", "Productivity"),
+    CLOUD("Облако", "Cloud"),
+    SOCIAL("Общение", "Social"),
+    GAMES("Игры", "Games"),
+    SHOPPING("Покупки", "Shopping"),
+    SECURITY("Безопасность", "Security"),
+    LEARNING("Учёба и книги", "Learning"),
+    HEALTH("Здоровье", "Health"),
+    OTHER("Другое", "Other")
 }
 
 data class Subscription(
@@ -24,7 +41,9 @@ data class Subscription(
     val anchor: Int = due.dayOfMonth,
     val archived: Boolean = false,
     // null — общий срок, -1 — отключено, 0 — в день оплаты.
-    val reminder: Int? = null
+    val reminder: Int? = null,
+    val category: Category? = null,
+    val note: String = ""
 ) {
     val yearly get() = price * cycle.timesPerYear
 
@@ -55,7 +74,12 @@ data class Payment(
     fun canUndo(s: Subscription) = s.id == sub && next == s.due && cycle == s.cycle && anchor == s.anchor
 }
 
-data class Ledger(val all: List<Subscription> = emptyList(), val history: List<Payment> = emptyList()) {
+data class Ledger(
+    val all: List<Subscription> = emptyList(),
+    val history: List<Payment> = emptyList(),
+    val budgets: Map<Money, Long> = emptyMap(),
+    val reminders: ReminderSettings = ReminderSettings()
+) {
     val active = all.filterNot { it.archived }.sortedWith(compareBy({ it.due }, { it.name.lowercase() }))
     val byId = all.associateBy { it.id }
 

@@ -68,6 +68,9 @@ fun Txt(text: String, size: Int = 15, color: Color = C.ink, weight: Int = 600, m
 }
 
 private val outlines = mapOf(
+    "export" to "M12 16V3L7 8M12 3L17 8M4 14V19Q4 21 6 21H18Q20 21 20 19V14",
+    "import" to "M12 3V16L7 11M12 16L17 11M4 14V19Q4 21 6 21H18Q20 21 20 19V14",
+    "backup" to "M6 18C0 18 0 8 6.5 8C8 1 19 2 19 10C24 10 24 18 18 18M12 21V10L8 14M12 10L16 14",
     "minus" to "M5 12H19",
     "clock" to "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 6V12L16 14",
     "bell" to "M5 10C5 1 19 1 19 10C19 14 21 14 21 17H3C3 14 5 14 5 10ZM10 20Q12 23 14 20M12 2V3",
