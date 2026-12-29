@@ -17,6 +17,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.*
@@ -112,8 +115,21 @@ fun Catalog(cancel: () -> Unit, use: (Brand) -> Unit, custom: (String, Category?
             group = it
             state.requestScrollToItem(0)
         }
+        // Отступ внутри сетки уезжает вместе с карточками, поэтому оставляем зазор под фильтрами снаружи.
+        Gap(10)
+        val background = C.bg
         LazyVerticalGrid(if (grid) GridCells.Adaptive(144.dp) else GridCells.Fixed(1), state = state,
-            contentPadding = PaddingValues(16.dp, 14.dp, 16.dp, 22.dp),
+            modifier = Modifier.drawWithCache {
+                val edge = 12.dp.toPx()
+                val fade = Brush.verticalGradient(listOf(background, background.copy(alpha = 0f)), endY = edge)
+                onDrawWithContent {
+                    drawContent()
+                    val alpha = if (state.firstVisibleItemIndex > 0) 1f
+                        else (state.firstVisibleItemScrollOffset / edge).coerceIn(0f, 1f)
+                    if (alpha > 0f) drawRect(fade, size = Size(size.width, edge), alpha = alpha)
+                }
+            },
+            contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 22.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Txt(if (results.isEmpty()) words("Ничего не найдено", "No matches")
