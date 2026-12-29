@@ -182,7 +182,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     var page by rememberSaveable { mutableStateOf("main") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var subId by rememberSaveable { mutableLongStateOf(0) }
-    var fromArchive by rememberSaveable { mutableStateOf(false) }
+    var origin by rememberSaveable { mutableStateOf("main") }
     val selected = ledger.byId[subId]
     val state = rememberSaveableStateHolder()
     val list = rememberLazyListState()
@@ -190,7 +190,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     val scope = rememberCoroutineScope()
     val w = W
     val alerts = reminderControls(store)
-    val closeDetail = { page = if (fromArchive) "archive" else "main" }
+    val closeDetail = { page = origin }
     val back: () -> Unit = {
         when (page) {
             "archive", "reminders", "backup" -> page = "settings"
@@ -202,7 +202,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     }
     val details: (Subscription) -> Unit = {
         subId = it.id
-        fromArchive = page == "archive"
+        origin = page
         page = "details"
     }
     val add = { page = "add" }
@@ -211,7 +211,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
         if (target > 0) {
             store.openFromReminder = 0
             ledger.byId[target]?.takeUnless { it.archived }?.let {
-                fromArchive = false
+                origin = "main"
                 subId = it.id
                 page = "details"
             }
@@ -232,6 +232,13 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
         when (page) {
             "main" -> Column(Modifier.fillMaxSize()) {
                 Bar(titles[tab]) {
+                    if (tab == 0 && ledger.all.isNotEmpty()) {
+                        Round("search", W("Найти подписку", "Find a subscription")) {
+                            state.removeState("find")
+                            page = "find"
+                        }
+                        Space(7)
+                    }
                     Round("settings", W("Настройки", "Settings")) { page = "settings" }
                     if (ledger.active.isNotEmpty() || tab != 0) {
                         Space(8)
@@ -246,7 +253,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
                         when (tab) {
                             0 -> Home(ledger, list, add, details, pay) { tab = 2 }
                             1 -> CalendarPage(ledger, details)
-                            else -> Expenses(ledger, details)
+                            else -> Expenses(ledger, details, store)
                         }
                     }
                 }
@@ -254,6 +261,7 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
             "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" },
                 store.reminderSettings, { page = "reminders" }, { page = "backup" }, back)
             "backup" -> BackupScreen(ledger, store.transfer, alerts, back)
+            "find" -> state.SaveableStateProvider("find") { FindSubscriptions(ledger, back, details, pay) }
             "reminders" -> ReminderScreen(alerts, ledger, store::configure, back)
             "archive" -> Column(Modifier.fillMaxSize()) {
                 Bar(W("Архив", "Archive"), back)

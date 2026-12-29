@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 
 @Composable
 private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit, expenses: () -> Unit) {
-    val amounts = ledger.budget(annual)
     val subs = ledger.active
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable(onClick = expenses)) {
         Waves(Modifier.matchParentSize())
@@ -49,9 +48,17 @@ private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit,
                 }
             }
             Gap(6)
-            amounts.entries.forEachIndexed { i, (money, value) ->
-                Txt(W.amount(value, money), if (i == 0) 38 else 21, Color.White, 800,
-                    Modifier.fillMaxWidth(), lines = 1, fit = true)
+            AnimatedContent(annual, transitionSpec = {
+                val direction = if (targetState) 1 else -1
+                (slideInVertically(tween(225)) { it / 2 * direction } + fadeIn(tween(210))) togetherWith
+                    (slideOutVertically(tween(160)) { -it / 2 * direction } + fadeOut(tween(130)))
+            }) { year ->
+                Column {
+                    ledger.budget(year).entries.forEachIndexed { i, (money, value) ->
+                        Txt(W.amount(value, money), if (i == 0) 38 else 21, Color.White, 800,
+                            Modifier.fillMaxWidth(), lines = 1, fit = true)
+                    }
+                }
             }
             Gap(21)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -66,6 +73,45 @@ private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit,
                 Txt(W.count(subs.size), 13, Color.White, 700)
                 Space(2)
                 Glyph("go", 14, Color.White, 2.4f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextWeek(week: List<Event>, open: (Subscription) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val now = today
+    val totals = remember(week) { week.totals() }
+    val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(200))
+    val label = if (expanded) W("Свернуть", "Collapse") else W("Показать платежи", "Show payments")
+    Panel {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = label) { expanded = !expanded }.padding(14.dp, 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(35.dp).clip(CircleShape).background(C.soft), contentAlignment = Alignment.Center) {
+                Glyph("calendar", 19, C.purple, 2.1f)
+            }
+            Space(10)
+            Column(Modifier.weight(1f)) {
+                Txt(W("Ближайшие 7 дней", "Next 7 days"), 14, weight = 800, lines = 1, fit = true)
+                Txt(W.date(now) + " – " + W.date(now.plusDays(6)), 12, C.subtle, 600, lines = 1, fit = true)
+            }
+            Space(8)
+            Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
+                for ((currency, cost) in totals) {
+                    Txt(W.amount(cost.remaining, currency), 16, C.purple, 800, lines = 1, fit = true)
+                }
+            }
+            Space(6)
+            Box(Modifier.graphicsLayer { rotationZ = angle }) { Glyph("down", 16, C.subtle) }
+        }
+        AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column {
+                for (e in week) {
+                    Line()
+                    val status = if (e.estimated) W("Прогноз", "Estimated") else W.countdown(e.day, today)
+                    Entry(e.sub, W.date(e.day) + " · " + status, e.amount, e.currency) { open(e.sub) }
+                }
             }
         }
     }
@@ -125,6 +171,8 @@ fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscript
     var sort by rememberSaveable { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     val opts = listOf(W("По дате", "Due date"), W("По имени","Name"), W("По сумме","Price"))
+    val now = today
+    val week = remember(ledger, now) { ledger.nextWeek(now) }
     val items = when (sort) {
         1 -> ledger.active.sortedBy { it.name.lowercase() }
         2 -> ledger.active.sortedWith(compareBy<Subscription> { it.money }.thenByDescending { it.price })
@@ -132,6 +180,12 @@ fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscript
     }
     LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(16.dp, 6.dp, 16.dp, dockClearance)) {
         item("total") { Overview(ledger, annual, { annual = it }, expenses) }
+        if (week.isNotEmpty()) item("week") {
+            Column(Modifier.animateItem()) {
+                Gap(10)
+                NextWeek(week, open)
+            }
+        }
         item("title") {
             Row(Modifier.fillMaxWidth().padding(start = 3.dp, top = 14.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically) {

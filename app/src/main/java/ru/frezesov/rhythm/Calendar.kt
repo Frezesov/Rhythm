@@ -24,6 +24,10 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.input.pointer.pointerInput
 
 @Composable
 fun MonthBar(month: YearMonth, move: (YearMonth) -> Unit) {
@@ -54,11 +58,12 @@ private fun Grid(month: YearMonth, selected: LocalDate?, colors: Map<LocalDate, 
                             contentDescription = label
                             this.selected = active
                         }.clickable { choose(date) }, contentAlignment = Alignment.TopCenter) {
-                            Box(Modifier.size(31.dp).background(when {
+                            val background by animateColorAsState(when {
                                 active -> Color(0xFF7051EA)
                                 date == today -> C.soft
                                 else -> Color.Transparent
-                            }, CircleShape), contentAlignment = Alignment.Center) {
+                            }, tween(160))
+                            Box(Modifier.size(31.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
                                 Txt(day.toString(), 14, when {
                                     active -> Color.White
                                     date == today -> C.purple
@@ -95,52 +100,75 @@ fun PickDate(initial: LocalDate, close: () -> Unit, pick: (LocalDate) -> Unit) {
     }
 }
 
-private data class Event(val day: LocalDate, val sub: Subscription, val paid: Payment? = null)
-
 @Composable
 fun CalendarPage(ledger: Ledger, open: (Subscription) -> Unit) {
-    var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
+    val now = YearMonth.from(today)
+    var month by rememberSaveable { mutableStateOf(now) }
     var selected by rememberSaveable { mutableStateOf<LocalDate?>(null) }
-    val events = remember(ledger, month) {
-        val due = ledger.active.flatMap { s -> s.datesIn(month).map { Event(it, s) } }
-        val paid = ledger.paid(month).map { Event(it.date, ledger.byId.getValue(it.sub), it) }
-        (due + paid).sortedBy { it.day }
-    }
-    val displayed = events.filter { selected == null || it.day == selected }
+    val events = remember(ledger, month) { ledger.schedule(month) }
+    val displayed = remember(events, selected) { events.filter { selected == null || it.day == selected } }
     val colors = events.groupBy({ it.day }, { if (it.paid != null) C.green else brand(it.sub.name).accent })
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 6.dp)) {
-        Panel {
-            Column(Modifier.padding(12.dp, 10.dp)) {
-                MonthBar(month) { month = it; selected = null }
-                Grid(month, selected, colors) { selected = if (selected == it) null else it }
+    val totals = remember(displayed) { displayed.totals() }
+    val go: (YearMonth) -> Unit = { month = it; selected = null }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 6.dp, 16.dp, dockClearance)) {
+        item("calendar") {
+            Panel(Modifier.pointerInput(month) {
+                var shift = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { shift = 0f },
+                    onDragEnd = {
+                        if (shift > 54.dp.toPx()) go(month.minusMonths(1))
+                        else if (shift < -54.dp.toPx()) go(month.plusMonths(1))
+                    },
+                    onHorizontalDrag = { _, amount -> shift += amount }
+                )
+            }) {
+                Column(Modifier.padding(12.dp, 10.dp)) {
+                    MonthBar(month, go)
+                    AnimatedContent(month, transitionSpec = {
+                        val direction = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(190)) { it / 6 * direction } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(tween(160)) { -it / 6 * direction } + fadeOut(tween(140)))
+                    }) { displayedMonth ->
+                        Column { Grid(displayedMonth, selected, colors) { selected = if (selected == it) null else it } }
+                    }
+                    if (totals.isNotEmpty()) {
+                        Gap(6)
+                        HorizontalDivider(color = C.line)
+                        for ((currency, cost) in totals) {
+                            Gap(10)
+                            MonthlyTotals(cost, currency)
+                        }
+                        Gap(4)
+                    }
+                }
             }
-        }
-        Gap(15)
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt(selected?.let { W.date(it, true) } ?: W("Платежи за месяц", "Monthly schedule"), 18, weight = 800,
-                modifier = Modifier.weight(1f))
-            if (selected != null || month != YearMonth.from(today)) {
-                val current = YearMonth.from(today)
-                TextButton(onClick = {
-                    if (selected != null) selected = null else month = current
-                }) { Txt(if (selected != null) W("Весь месяц", "Full month") else W("Сегодня", "Today"), 13, C.purple, 700) }
+            Gap(15)
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Txt(selected?.let { W.date(it, true) } ?: W("Платежи за месяц", "Monthly schedule"), 18, weight = 800,
+                    modifier = Modifier.weight(1f))
+                if (selected != null || month != now) {
+                    TextButton(onClick = {
+                        if (selected != null) selected = null else go(now)
+                    }) { Txt(if (selected != null) W("Весь месяц", "Full month") else W("Сегодня", "Today"), 13, C.purple, 700) }
+                }
             }
+            Gap()
         }
-        Gap()
-        if (displayed.isEmpty()) EmptyNote("calendar", W("Нет платежей", "No payments"))
-        else Panel {
-            displayed.forEachIndexed { index, e ->
-                if (index > 0) Line()
+        if (displayed.isEmpty()) item { EmptyNote("calendar", W("Нет платежей", "No payments")) }
+        itemsIndexed(displayed, key = { _, event -> event.paid?.let { "p${it.id}" } ?: "${event.sub.id}-${event.day}" }) { i, e ->
+            val top = if (i == 0) 20.dp else 0.dp
+            val bottom = if (i == displayed.lastIndex) 20.dp else 0.dp
+            Column(Modifier.animateItem().clip(RoundedCornerShape(top, top, bottom, bottom)).background(C.panel)) {
+                if (i > 0) Line()
                 val status = when {
                     e.paid != null -> W("Оплачено", "Paid")
-                    e.day > e.sub.due -> W("Прогноз", "Estimated")
+                    e.estimated -> W("Прогноз", "Estimated")
                     else -> W.countdown(e.day, today)
                 }
-                Entry(e.sub, W.date(e.day) + "  ·  " + status, e.paid?.price ?: e.sub.price,
-                    e.paid?.money ?: e.sub.money, e.paid != null) { open(e.sub) }
+                Entry(e.sub, W.date(e.day) + "  ·  " + status, e.amount, e.currency, e.paid != null) { open(e.sub) }
             }
         }
-        Spacer(Modifier.height(dockClearance))
     }
 }
 
