@@ -58,7 +58,7 @@ fun Expenses(ledger: Ledger, open: (Subscription) -> Unit, store: Store) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (unit in currencies) {
                     val active = unit == selected
-                    val bg by animateColorAsState(if (active) C.purple else C.panel)
+                    val bg by animateColorAsState(if (active) C.accent else C.panel)
                     Box(Modifier.clip(CircleShape).background(bg).semantics { this.selected = active }
                         .clickable { currency = unit }.padding(horizontal = 17.dp, vertical = 10.dp)) {
                         Txt(unit.name, 14, if (active) C.panel else C.ink, 800)
@@ -93,9 +93,9 @@ fun Expenses(ledger: Ledger, open: (Subscription) -> Unit, store: Store) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(W("Структура расходов", "Breakdown"), 18, weight = 800, modifier = Modifier.weight(1f), lines = 1, fit = true)
                 TextButton(onClick = { byCategory = !byCategory }) {
-                    Glyph(if (byCategory) "cards" else "grid", 16, C.purple)
+                    Glyph(if (byCategory) "cards" else "grid", 16, C.accent)
                     Space(5)
-                    Txt(if (byCategory) W("По сервисам", "By service") else W("По категориям", "By category"), 13, C.purple, 700)
+                    Txt(if (byCategory) W("По сервисам", "By service") else W("По категориям", "By category"), 13, C.accent, 700)
                 }
             }
             val total = costs.sumOf { it.value }
@@ -191,7 +191,7 @@ private fun Trend(points: List<MonthPoint>, currency: Money, selected: YearMonth
                     Txt(W.amount(amount, currency), 24, weight = 800, lines = 1, fit = true)
                 }
                 if (selected != current) TextButton(onClick = { pick(current) }) {
-                    Txt(W("Текущий", "Current"), 13, C.purple, 700)
+                    Txt(W("Текущий", "Current"), 13, C.accent, 700)
                 }
             }
             Gap(16)
@@ -199,7 +199,7 @@ private fun Trend(points: List<MonthPoint>, currency: Money, selected: YearMonth
                 for (p in points) {
                     val active = p.month == selected
                     val fraction by animateFloatAsState(p.amount.toFloat() / max, tween(460))
-                    val tint by animateColorAsState(if (active) C.purple else C.purple.copy(.30f))
+                    val tint by animateColorAsState(if (active) C.accent else C.accent.copy(.30f))
                     val label = W.month(p.month) + " · " + W.amount(p.amount, currency)
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                         .semantics { contentDescription = label; this.selected = active }
@@ -210,7 +210,7 @@ private fun Trend(points: List<MonthPoint>, currency: Money, selected: YearMonth
                         }
                         Gap(6)
                         Txt(p.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, W.locale).removeSuffix("."),
-                            12, if (active) C.purple else C.subtle, if (active) 800 else 600, lines = 1, fit = true)
+                            12, if (active) C.accent else C.subtle, if (active) 800 else 600, lines = 1, fit = true)
                     }
                 }
             }

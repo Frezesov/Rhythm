@@ -32,35 +32,54 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 @Composable
 private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit, expenses: () -> Unit) {
     val subs = ledger.active
+    val currencies = remember(ledger) { subs.map { it.money }.distinct().sorted() }
+    val many = currencies.size > 2
+    var preferred by rememberSaveable { mutableStateOf<Money?>(null) }
+    val selected = preferred?.takeIf { it in currencies } ?: currencies.first()
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable(onClick = expenses)) {
-        Waves(Modifier.matchParentSize())
+        Waves(Modifier.matchParentSize(), annual)
         Column(Modifier.fillMaxWidth().padding(20.dp, 17.dp, 18.dp, 19.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(W("В среднем", "Average cost"), 14, Color.White.copy(.91f), 700, Modifier.weight(1f))
+                Txt(W("В среднем", "Average cost"), 14, Color.White.copy(.94f), 700, Modifier.weight(1f), lines = 1, fit = true)
+                Space(7)
                 Row(Modifier.clip(CircleShape).background(Color.Black.copy(.14f)).padding(3.dp)) {
                     listOf(W("Месяц","Month"), W("Год","Year")).forEachIndexed { index, text ->
                         val sel = annual == (index == 1)
-                        Box(Modifier.clip(CircleShape).background(if (sel) Color.White else Color.Transparent)
-                            .clickable { change(index == 1) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Txt(text, 12, if (sel) Color(0xFF5532CA) else Color.White, 800)
+                        val fill by animateColorAsState(if (sel) Color.White else Color.Transparent)
+                        Box(Modifier.clip(CircleShape).background(fill).semantics { this.selected = sel }
+                            .clickable { change(index == 1) }.padding(horizontal = 11.dp, vertical = 6.dp)) {
+                            Txt(text, 12, if (sel) C.style.ink else Color.White, 800)
                         }
                     }
                 }
             }
             Gap(6)
-            AnimatedContent(annual, transitionSpec = {
-                val direction = if (targetState) 1 else -1
+            AnimatedContent(annual to selected, transitionSpec = {
+                val direction = if (targetState.first) 1 else -1
                 (slideInVertically(tween(225)) { it / 2 * direction } + fadeIn(tween(210))) togetherWith
                     (slideOutVertically(tween(160)) { -it / 2 * direction } + fadeOut(tween(130)))
-            }) { year ->
+            }) { (year, visible) ->
                 Column {
-                    ledger.budget(year).entries.forEachIndexed { i, (money, value) ->
+                    ledger.budget(year).entries.filter { !many || it.key == visible }.forEachIndexed { i, (money, value) ->
                         Txt(W.amount(value, money), if (i == 0) 38 else 21, Color.White, 800,
                             Modifier.fillMaxWidth(), lines = 1, fit = true)
                     }
                 }
             }
-            Gap(21)
+            if (many) {
+                Gap(12)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (unit in currencies) {
+                        val active = unit == selected
+                        Box(Modifier.clip(CircleShape).background(if (active) Color.White else Color.Black.copy(.18f))
+                            .semantics { this.selected = active }.clickable { preferred = unit }.padding(12.dp, 7.dp)) {
+                            Txt(unit.name, 12, if (active) C.style.ink else Color.White, 800)
+                        }
+                    }
+                }
+            }
+            Gap(if (many) 14 else 21)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
                     subs.take(4).forEach {
@@ -70,7 +89,7 @@ private fun Overview(ledger: Ledger, annual: Boolean, change: (Boolean) -> Unit,
                     }
                 }
                 Space()
-                Txt(W.count(subs.size), 13, Color.White, 700)
+                Txt(W.count(subs.size), 13, Color.White, 700, Modifier.weight(1f, fill = false), lines = 1, fit = true)
                 Space(2)
                 Glyph("go", 14, Color.White, 2.4f)
             }
@@ -83,13 +102,14 @@ private fun NextWeek(week: List<Event>, open: (Subscription) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val now = today
     val totals = remember(week) { week.totals() }
+    val separate = totals.size > 2 || compactRows && (totals.size > 1 || totals.values.any { it.remaining > 9999999 })
     val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(200))
     val label = if (expanded) W("Свернуть", "Collapse") else W("Показать платежи", "Show payments")
     Panel {
         Row(Modifier.fillMaxWidth().clickable(onClickLabel = label) { expanded = !expanded }.padding(14.dp, 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(35.dp).clip(CircleShape).background(C.soft), contentAlignment = Alignment.Center) {
-                Glyph("calendar", 19, C.purple, 2.1f)
+                Glyph("calendar", 19, C.accent, 2.1f)
             }
             Space(10)
             Column(Modifier.weight(1f)) {
@@ -97,9 +117,11 @@ private fun NextWeek(week: List<Event>, open: (Subscription) -> Unit) {
                 Txt(W.date(now) + " – " + W.date(now.plusDays(6)), 12, C.subtle, 600, lines = 1, fit = true)
             }
             Space(8)
-            Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
+            if (separate) {
+                Txt(W.payments(week.size), 13, C.accent, 700, Modifier.widthIn(max = 98.dp), lines = 1, fit = true)
+            } else Column(Modifier.widthIn(max = 112.dp), horizontalAlignment = Alignment.End) {
                 for ((currency, cost) in totals) {
-                    Txt(W.amount(cost.remaining, currency), 16, C.purple, 800, lines = 1, fit = true)
+                    Txt(W.amount(cost.remaining, currency), 16, C.accent, 800, lines = 1, fit = true)
                 }
             }
             Space(6)
@@ -107,6 +129,13 @@ private fun NextWeek(week: List<Event>, open: (Subscription) -> Unit) {
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column {
+                if (separate) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp, 4.dp, 16.dp, 12.dp)) {
+                        for ((currency, cost) in totals) {
+                            Txt(W.amount(cost.remaining, currency), 16, C.accent, 800, lines = 1, fit = true)
+                        }
+                    }
+                }
                 for (e in week) {
                     Line()
                     val status = if (e.estimated) W("Прогноз", "Estimated") else W.countdown(e.day, today)
@@ -122,8 +151,8 @@ fun DueTag(s: Subscription, detail: Boolean = false) {
     val tint = when {
         s.due < today -> C.red
         s.due == today -> C.orange
-        s.due <= today.plusDays(3) -> C.purple
-        else -> if (detail) C.purple else C.subtle
+        s.due <= today.plusDays(3) -> C.accent
+        else -> if (detail) C.accent else C.subtle
     }
     Txt(W.countdown(s.due, today), if (detail) 14 else 12, tint, 700, lines = if (s.due < today) 2 else 1, fit = true)
 }
@@ -131,6 +160,8 @@ fun DueTag(s: Subscription, detail: Boolean = false) {
 @Composable
 fun SubRow(s: Subscription, onOpen: () -> Unit, onPaid: (() -> Unit)? = null) {
     val haptic = LocalHapticFeedback.current
+    val amount = W.amount(s.price, s.money)
+    val stacked = compactRows || amount.length > 14
     val payLabel = W("Отметить оплату", "Mark as paid") + " • " + s.name
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.panel).clickable(onClick = onOpen)
         .padding(start = 13.dp, end = if (onPaid == null) 14.dp else 3.dp, top = 14.dp, bottom = 14.dp),
@@ -138,13 +169,18 @@ fun SubRow(s: Subscription, onOpen: () -> Unit, onPaid: (() -> Unit)? = null) {
         Logo(s.name, 43)
         Space(11)
         Column(Modifier.weight(1f)) {
-            Txt(s.name, 16, weight = 800, lines = 1)
+            Txt(s.name, 16, weight = 800, lines = if (stacked) 2 else 1)
             Gap(3)
             Txt(s.plan.ifBlank { W.cycle(s.cycle) }, 12, C.subtle, 600, lines = 1)
+            if (stacked) {
+                Gap(4)
+                Txt(amount, 16, weight = 800, lines = 1, fit = true)
+                if (!s.archived) DueTag(s)
+            }
         }
         Space(5)
-        Column(Modifier.widthIn(max = 107.dp), horizontalAlignment = Alignment.End) {
-            Txt(W.amount(s.price, s.money), 16, weight = 800, lines = 1, fit = true)
+        if (!stacked) Column(Modifier.widthIn(max = 107.dp), horizontalAlignment = Alignment.End) {
+            Txt(amount, 16, weight = 800, lines = 1, fit = true)
             Gap(3)
             if (s.archived) Txt(W.short(s.cycle), 12, C.subtle)
             else DueTag(s)
@@ -156,7 +192,7 @@ fun SubRow(s: Subscription, onOpen: () -> Unit, onPaid: (() -> Unit)? = null) {
                     onPaid()
                 }, contentAlignment = Alignment.Center) {
                 Box(Modifier.size(29.dp).clip(CircleShape).background(C.soft), contentAlignment = Alignment.Center) {
-                    Glyph("check", 17, C.purple, 2.6f)
+                    Glyph("check", 17, C.accent, 2.6f)
                 }
             }
         }
@@ -199,7 +235,7 @@ fun Home(ledger: Ledger, state: LazyListState, add: () -> Unit, open: (Subscript
                     }
                     DropdownMenu(menu, { menu = false }, containerColor = C.panel) {
                         opts.forEachIndexed { i, text ->
-                            DropdownMenuItem(text = { Txt(text, color = if (sort == i) C.purple else C.ink) },
+                            DropdownMenuItem(text = { Txt(text, color = if (sort == i) C.accent else C.ink) },
                                 onClick = { sort = i; menu = false })
                         }
                     }

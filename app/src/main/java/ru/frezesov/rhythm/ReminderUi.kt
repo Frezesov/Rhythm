@@ -101,7 +101,7 @@ private fun LeadDialog(initial: Int?, settings: ReminderSettings, individual: Bo
                 val hint = W("Дней до оплаты", "Days before payment")
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.bg).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Round("minus", W("На день меньше", "One day less"), C.panel, C.purple) {
+                    Round("minus", W("На день меньше", "One day less"), C.panel, C.accent) {
                         input = ((n ?: 1) - 1).coerceAtLeast(0).toString()
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -109,13 +109,13 @@ private fun LeadDialog(initial: Int?, settings: ReminderSettings, individual: Bo
                             if (text.length <= 3 && text.all { it in '0'..'9' }) input = text
                         }, Modifier.fillMaxWidth().semantics { contentDescription = hint }, singleLine = true,
                             textStyle = type(28, C.ink, 800).copy(textAlign = TextAlign.Center),
-                            cursorBrush = SolidColor(C.purple),
+                            cursorBrush = SolidColor(C.accent),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
                         Txt(if (n == null) W("От 0 до 365", "0 to 365") else W.reminder(n),
                             12, if (n == null) C.red else C.subtle, 700, lines = 1, fit = true)
                     }
-                    Round("add", W("На день больше", "One day more"), C.panel, C.purple) {
+                    Round("add", W("На день больше", "One day more"), C.panel, C.accent) {
                         input = ((n ?: 0) + 1).coerceAtMost(MAX_LEAD).toString()
                     }
                 }
@@ -127,7 +127,7 @@ private fun LeadDialog(initial: Int?, settings: ReminderSettings, individual: Bo
                                 input = day.toString()
                                 focus.clearFocus()
                             }, contentAlignment = Alignment.Center) {
-                            Txt(day.toString(), 15, if (day == n) C.purple else C.ink, 800)
+                            Txt(day.toString(), 15, if (day == n) C.accent else C.ink, 800)
                         }
                     }
                 }
@@ -140,7 +140,7 @@ private fun LeadDialog(initial: Int?, settings: ReminderSettings, individual: Bo
                     Gap(6)
                     TextButton(onClick = { choose(null) }) {
                         Txt(W("Как в настройках", "Use default") + " · " + W.reminder(settings.days),
-                            13, C.purple, 700, lines = 1, fit = true)
+                            13, C.accent, 700, lines = 1, fit = true)
                     }
                 }
                 TextButton(onClick = { choose(SILENT) }) {

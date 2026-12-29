@@ -43,7 +43,7 @@ fun BackupScreen(ledger: Ledger, transfer: BackupTransfer, alerts: ReminderContr
         Dialog(onDismissRequest = {}, properties = DialogProperties(false, false)) {
             Panel {
                 Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = C.purple, strokeWidth = 3.dp)
+                    CircularProgressIndicator(Modifier.size(24.dp), color = C.accent, strokeWidth = 3.dp)
                     Space(15)
                     Txt(W("Обработка данных…", "Processing data…"), 16, weight = 700)
                 }
@@ -81,7 +81,7 @@ fun BackupScreen(ledger: Ledger, transfer: BackupTransfer, alerts: ReminderContr
             }
             Panel {
                 Column(Modifier.padding(18.dp)) {
-                    Glyph("export", 26, C.purple)
+                    Glyph("export", 26, C.accent)
                     Gap(12)
                     Txt(W("Сохранить в файл", "Save a backup"), 20, weight = 800)
                     Gap(6)
@@ -149,7 +149,7 @@ private fun BackupPreview(backup: Backup, current: Ledger, back: () -> Unit, res
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1.3f))
                     Txt(W("Сейчас", "Current"), 13, C.subtle, 700, Modifier.weight(1f), center = true)
-                    Txt(W("В копии", "Backup"), 13, C.purple, 800, Modifier.weight(1f), center = true)
+                    Txt(W("В копии", "Backup"), 13, C.accent, 800, Modifier.weight(1f), center = true)
                 }
                 Compare(W("Активные", "Active"), current.active.size, data.active.size)
                 Compare(W("В архиве", "Archived"), current.all.size - current.active.size, data.all.size - data.active.size)
@@ -196,7 +196,7 @@ private fun Compare(label: String, current: Int, incoming: Int) {
     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Txt(label, 14, weight = 700, modifier = Modifier.weight(1.3f))
         Txt(current.toString(), 15, C.subtle, 700, Modifier.weight(1f), center = true)
-        Txt(incoming.toString(), 15, C.purple, 800, Modifier.weight(1f), center = true)
+        Txt(incoming.toString(), 15, C.accent, 800, Modifier.weight(1f), center = true)
     }
 }
 

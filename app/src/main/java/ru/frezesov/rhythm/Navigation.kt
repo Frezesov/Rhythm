@@ -55,17 +55,21 @@ fun FloatingNavigation(labels: List<String>, current: Int, select: (Int) -> Unit
                 val position by animateFloatAsState(current.toFloat(), spring(.8f, 520f))
                 Box(Modifier.fillMaxHeight().fillMaxWidth(1f / labels.size)
                     .graphicsLayer { translationX = position * size.width }
-                    .background(if (C.dark) Color(0xFF493E6C) else Color(0xFFEDE8FF), CircleShape))
+                    .background(C.soft, CircleShape))
                 Row(Modifier.fillMaxSize()) {
                     listOf("cards", "calendar", "chart").forEachIndexed { index, icon ->
                         val active = index == current
-                        val color by animateColorAsState(if (active) C.purple else C.subtle)
+                        val color by animateColorAsState(if (active) C.accent else C.subtle)
                         Column(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                             .semantics { selected = active }.clickable(role = Role.Tab) { select(index) },
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Glyph(icon, 22, color, if (active) 2.2f else 1.9f)
+                            val scale by animateFloatAsState(if (active) 1.07f else .96f, spring(.52f, 550f))
+                            Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+                                Glyph(icon, 22, color, if (active) 2.2f else 1.9f)
+                            }
                             Gap(2)
-                            Txt(labels[index], 11, color, if (active) 800 else 600, lines = 1, fit = true)
+                            Txt(labels[index], 11, color, if (active) 800 else 600,
+                                Modifier.fillMaxWidth().padding(horizontal = 5.dp), lines = 1, center = true, fit = true, minSize = 8)
                         }
                     }
                 }

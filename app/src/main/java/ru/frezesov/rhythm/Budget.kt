@@ -39,9 +39,9 @@ fun BudgetPanel(currency: Money, cost: MonthCost, budget: Long?, edit: () -> Uni
                 Space(7)
                 Box(Modifier.clip(CircleShape).background(C.soft).clickable(onClick = edit).padding(12.dp, 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(if (budget == null) "add" else "edit", 15, C.purple, 2.3f)
+                        Glyph(if (budget == null) "add" else "edit", 15, C.accent, 2.3f)
                         Space(5)
-                        Txt(W("Бюджет", "Budget"), 13, C.purple, 800)
+                        Txt(W("Бюджет", "Budget"), 13, C.accent, 800)
                     }
                 }
             }
@@ -77,7 +77,7 @@ fun MonthlyTotals(cost: MonthCost, currency: Money) {
         Column(Modifier.weight(1f)) {
             Txt(W("К оплате", "Remaining"), 12, C.subtle, 600)
             Gap(2)
-            Txt(W.amount(cost.remaining, currency), 15, C.purple, 800, lines = 1, fit = true)
+            Txt(W.amount(cost.remaining, currency), 15, C.accent, 800, lines = 1, fit = true)
         }
     }
 }
@@ -91,7 +91,7 @@ private fun BudgetBar(cost: MonthCost, budget: Long) {
     val colors = C
     Canvas(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape)) {
         drawRect(colors.line)
-        drawRect(colors.purple, size = Size(size.width * total, size.height))
+        drawRect(colors.accent, size = Size(size.width * total, size.height))
         drawRect(colors.green, size = Size(size.width * paid, size.height))
         if (total > limit) {
             drawRect(colors.red, topLeft = Offset(size.width * limit, 0f), size = Size(size.width * (total - limit), size.height))
@@ -119,7 +119,7 @@ fun BudgetDialog(currency: Money, old: Long?, busy: Boolean, close: () -> Unit, 
                         .semantics { contentDescription = hint }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        cursorBrush = SolidColor(C.purple), textStyle = type(24, C.ink, 800),
+                        cursorBrush = SolidColor(C.accent), textStyle = type(24, C.ink, 800),
                         decorationBox = { inner ->
                             Box {
                                 if (price.isEmpty()) Txt(if (W.en) "0.00" else "0,00", 24, C.subtle, 600)
@@ -127,7 +127,7 @@ fun BudgetDialog(currency: Money, old: Long?, busy: Boolean, close: () -> Unit, 
                             }
                         })
                     Space(8)
-                    Txt(currency.name, 14, C.purple, 800)
+                    Txt(currency.name, 14, C.accent, 800)
                 }
                 Gap()
                 if (price.isNotBlank() && amount == null) {

@@ -53,13 +53,13 @@ fun FindSubscriptions(ledger: Ledger, back: () -> Unit, open: (Subscription) -> 
             Txt(W.count(rows.size), 15, C.subtle, 700, Modifier.weight(1f), lines = 1, fit = true)
             Box {
                 TextButton(onClick = { choose = true }) {
-                    Txt(W.dueFilter(filter), 14, C.purple, 700)
+                    Txt(W.dueFilter(filter), 14, C.accent, 700)
                     Space(5)
-                    Glyph("down", 16, C.purple)
+                    Glyph("down", 16, C.accent)
                 }
                 DropdownMenu(choose, { choose = false }, containerColor = C.panel) {
                     for (value in DueFilter.entries) {
-                        DropdownMenuItem(text = { Txt(W.dueFilter(value), color = if (filter == value) C.purple else C.ink) },
+                        DropdownMenuItem(text = { Txt(W.dueFilter(value), color = if (filter == value) C.accent else C.ink) },
                             onClick = {
                                 filter = value
                                 choose = false

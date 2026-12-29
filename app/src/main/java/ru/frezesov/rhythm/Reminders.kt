@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,7 @@ object Reminders {
         if (!allowed(context)) return
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
+        val accent = Accent.entries.firstOrNull { it.name == prefs.getString("accent", null) } ?: Accent.IRIS
         for (s in plan.ready) {
             val launch = Intent(context, MainActivity::class.java).apply {
                 data = "rhythm://subscription/${s.id}".toUri()
@@ -117,7 +119,7 @@ object Reminders {
             val body = words.amount(s.price, s.money) + "  ·  " + words.date(s.due, true)
             val notification = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_reminder)
-                .setColor(0xFF704BEE.toInt())
+                .setColor(accent.middle.toArgb())
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentTitle(title).setContentText(body)

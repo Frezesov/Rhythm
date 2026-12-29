@@ -69,7 +69,7 @@ fun CategoryRail(groups: List<Category>, value: Category?, select: (Category?) -
         horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         for (group in listOf(null) + groups) {
             val active = value == group
-            val background by animateColorAsState(if (active) C.purple else C.panel)
+            val background by animateColorAsState(if (active) C.accent else C.panel)
             val color = if (active) C.panel else C.ink
             Row(Modifier.clip(CircleShape).background(background).semantics { selected = active }
                 .clickable { select(if (active) null else group) }.padding(14.dp, 11.dp),
@@ -178,11 +178,11 @@ fun CategoryPicker(name: String, value: Category?, close: () -> Unit, select: (C
                     val picked = group == value
                     Row(Modifier.fillMaxWidth().semantics { selected = picked }.clickable { select(group) }
                         .padding(18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(group?.icon ?: "spark", 20, group?.tint ?: C.purple)
+                        Glyph(group?.icon ?: "spark", 20, group?.tint ?: C.accent)
                         Space(11)
                         Txt(if (group == null) W("Авто", "Auto") + " · " + W.category(auto) else W.category(group),
-                            15, if (picked) C.purple else C.ink, 700, Modifier.weight(1f))
-                        if (picked) Glyph("check", 20, C.purple, 2.5f)
+                            15, if (picked) C.accent else C.ink, 700, Modifier.weight(1f))
+                        if (picked) Glyph("check", 20, C.accent, 2.5f)
                     }
                 }
             }
@@ -194,11 +194,11 @@ fun CategoryPicker(name: String, value: Category?, close: () -> Unit, select: (C
 fun NoteField(note: String, change: (String) -> Unit) {
     val hint = W("Заметка", "Note")
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
-        Glyph("note", 20, C.purple)
+        Glyph("note", 20, C.accent)
         Space()
         Column(Modifier.weight(1f)) {
             BasicTextField(note, change, Modifier.fillMaxWidth().semantics { contentDescription = hint },
-                textStyle = type(15, C.ink, 600), maxLines = 5, cursorBrush = SolidColor(C.purple),
+                textStyle = type(15, C.ink, 600), maxLines = 5, cursorBrush = SolidColor(C.accent),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 decorationBox = { inner ->
                     Box {

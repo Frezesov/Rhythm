@@ -50,6 +50,12 @@ import kotlinx.coroutines.withContext
 class Store(app: Application) : AndroidViewModel(app) {
     private val storage = Storage(app)
     val prefs = app.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+    var accent by mutableStateOf(Accent.entries.firstOrNull { it.name == prefs.getString("accent", null) } ?: Accent.IRIS)
+        private set
+    fun chooseAccent(value: Accent) {
+        accent = value
+        prefs.edit { putString("accent", value.name) }
+    }
     var data by mutableStateOf<Ledger?>(null)
         private set
     var error by mutableStateOf(false)
@@ -145,9 +151,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            CompositionLocalProvider(LocalColors provides remember(dark) { Palette(dark) },
+            CompositionLocalProvider(LocalColors provides remember(dark, store.accent) { Palette(dark, store.accent) },
                 LocalWords provides remember(en) { Words(en) }, LocalToday provides store.today) {
-                MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = C.purple) else lightColorScheme(primary = C.purple)) {
+                MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = C.accent) else lightColorScheme(primary = C.accent)) {
                     Box(Modifier.fillMaxSize().background(C.bg).safeDrawingPadding().imePadding()) {
                         val ledger = store.data
                         if (ledger != null) {
@@ -229,92 +235,126 @@ private fun Rhythm(store: Store, ledger: Ledger, language: Int, theme: Int, lang
     BackHandler(enabled = page != "main" || tab != 0, onBack = back)
     val titles = listOf(W("Подписки", "Subscriptions"), W("Календарь", "Calendar"), W("Расходы", "Spending"))
     Box(Modifier.fillMaxSize()) {
-        when (page) {
-            "main" -> Column(Modifier.fillMaxSize()) {
-                Bar(titles[tab]) {
-                    if (tab == 0 && ledger.all.isNotEmpty()) {
-                        Round("search", W("Найти подписку", "Find a subscription")) {
-                            state.removeState("find")
-                            page = "find"
+        val reveal = remember(page) { Animatable(if (page == "main") 1f else 0f) }
+        LaunchedEffect(page) { reveal.animateTo(1f, tween(220)) }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            alpha = .58f + .42f * reveal.value
+            translationY = 16.dp.toPx() * (1f - reveal.value)
+        }) {
+            when (page) {
+                "main" -> Column(Modifier.fillMaxSize()) {
+                    Bar(titles[tab]) {
+                        if (tab == 0 && ledger.all.isNotEmpty()) {
+                            Round("search", W("Найти подписку", "Find a subscription")) {
+                                state.removeState("find")
+                                page = "find"
+                            }
+                            Space(7)
                         }
-                        Space(7)
-                    }
-                    Round("settings", W("Настройки", "Settings")) { page = "settings" }
-                    if (ledger.active.isNotEmpty() || tab != 0) {
-                        Space(8)
-                        Round("add", W("Добавить", "Add"), Color(0xFF704BEE), Color.White, add)
-                    }
-                }
-                FloatingNavigation(titles, tab, { next ->
-                    if (tab == next && tab == 0) scope.launch { list.animateScrollToItem(0) }
-                    tab = next
-                }) {
-                    state.SaveableStateProvider(tab) {
-                        when (tab) {
-                            0 -> Home(ledger, list, add, details, pay) { tab = 2 }
-                            1 -> CalendarPage(ledger, details)
-                            else -> Expenses(ledger, details, store)
+                        Round("settings", W("Настройки", "Settings")) { page = "settings" }
+                        if (ledger.active.isNotEmpty() || tab != 0) {
+                            Space(8)
+                            Round("add", W("Добавить", "Add"), C.style.middle, Color.White, add)
                         }
                     }
-                }
-            }
-            "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" },
-                store.reminderSettings, { page = "reminders" }, { page = "backup" }, back)
-            "backup" -> BackupScreen(ledger, store.transfer, alerts, back)
-            "find" -> state.SaveableStateProvider("find") { FindSubscriptions(ledger, back, details, pay) }
-            "reminders" -> ReminderScreen(alerts, ledger, store::configure, back)
-            "archive" -> Column(Modifier.fillMaxSize()) {
-                Bar(W("Архив", "Archive"), back)
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 6.dp)) {
-                    if (archive.isEmpty()) EmptyNote("archive", W("В архиве пусто", "Nothing archived"))
-                    archive.forEach { s -> SubRow(s, { details(s) }); Gap() }
-                }
-            }
-            "edit", "add" -> Editor(if (page == "edit") selected else null,
-                Money.valueOf(store.prefs.getString("currency", "RUB")!!), store.busy, back, alerts) { s ->
-                store.change({ save(s) }) {
-                    store.prefs.edit { putString("currency", s.money.name) }
-                    if (page == "add") {
-                        tab = 0
-                        page = "main"
-                        scope.launch { list.scrollToItem(0) }
-                    } else page = "details"
-                }
-            }
-            "details" -> if (selected != null) key(selected.id) {
-                Details(selected, ledger, back, { page = "edit" }, { pay(selected) }, undo, {
-                    store.change({ save(selected.copy(archived = !selected.archived)) }) {
-                        store.feedback = if (selected.archived) w("Подписка восстановлена", "Subscription restored")
-                            else w("Перенесено в архив", "Subscription archived")
-                        closeDetail()
+                    FloatingNavigation(titles, tab, { next ->
+                        if (tab == next && tab == 0) scope.launch { list.animateScrollToItem(0) }
+                        tab = next
+                    }) {
+                        AnimatedContent(tab, transitionSpec = {
+                            val direction = if (targetState > initialState) 1 else -1
+                            (fadeIn(tween(190, 25)) + slideInHorizontally(tween(230)) { direction * it / 12 }) togetherWith
+                                (fadeOut(tween(115)) + slideOutHorizontally(tween(155)) { -direction * it / 16 })
+                        }) { current ->
+                            state.SaveableStateProvider(current) {
+                                when (current) {
+                                    0 -> Home(ledger, list, add, details, pay) { tab = 2 }
+                                    1 -> CalendarPage(ledger, details)
+                                    else -> Expenses(ledger, details, store)
+                                }
+                            }
+                        }
                     }
-                }, {
-                    store.change({ remove(selected) }) { closeDetail() }
-                }, alerts) { lead -> store.change({ save(selected.copy(reminder = lead)) }) }
+                }
+                "settings" -> Settings(language, theme, archive.size, lang, appearance, { page = "archive" },
+                    store.reminderSettings, { page = "reminders" }, { page = "backup" }, store::chooseAccent, back)
+                "backup" -> BackupScreen(ledger, store.transfer, alerts, back)
+                "find" -> state.SaveableStateProvider("find") { FindSubscriptions(ledger, back, details, pay) }
+                "reminders" -> ReminderScreen(alerts, ledger, store::configure, back)
+                "archive" -> Column(Modifier.fillMaxSize()) {
+                    Bar(W("Архив", "Archive"), back)
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp, 6.dp)) {
+                        if (archive.isEmpty()) EmptyNote("archive", W("В архиве пусто", "Nothing archived"))
+                        archive.forEach { s -> SubRow(s, { details(s) }); Gap() }
+                    }
+                }
+                "edit", "add" -> Editor(if (page == "edit") selected else null,
+                    Money.valueOf(store.prefs.getString("currency", "RUB")!!), store.busy, back, alerts) { s ->
+                    store.change({ save(s) }) {
+                        store.prefs.edit { putString("currency", s.money.name) }
+                        if (page == "add") {
+                            tab = 0
+                            page = "main"
+                            scope.launch { list.scrollToItem(0) }
+                        } else page = "details"
+                    }
+                }
+                "details" -> if (selected != null) key(selected.id) {
+                    Details(selected, ledger, back, { page = "edit" }, { pay(selected) }, undo, {
+                        store.change({ save(selected.copy(archived = !selected.archived)) }) {
+                            store.feedback = if (selected.archived) w("Подписка восстановлена", "Subscription restored")
+                                else w("Перенесено в архив", "Subscription archived")
+                            closeDetail()
+                        }
+                    }, {
+                        store.change({ remove(selected) }) { closeDetail() }
+                    }, alerts) { lead -> store.change({ save(selected.copy(reminder = lead)) }) }
+                }
             }
         }
-        val p = store.undo
-        val message = store.feedback
-        if (message.isNotEmpty()) {
-            LaunchedEffect(p, message) {
-                delay(if (p == null) 2300 else 5200)
-                store.feedback = ""
-                store.undo = null
-            }
-            Row(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = if (page == "main") 89.dp else 14.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF28253F)).clickable {
-                    store.feedback = ""; store.undo = null
-                }.padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Glyph("check", 19, Color(0xFF63E7C3), 2.6f)
+        PaymentFeedback(store, page == "main", undo)
+    }
+}
+
+@Composable
+private fun BoxScope.PaymentFeedback(store: Store, main: Boolean, undo: (Payment) -> Unit) {
+    val current = store.feedback.takeIf { it.isNotBlank() }?.let { it to store.undo }
+    LaunchedEffect(current) {
+        if (current != null) {
+            delay(if (current.second == null) 2300 else 5200)
+            store.feedback = ""
+            store.undo = null
+        }
+    }
+    AnimatedContent(current, Modifier.align(Alignment.BottomCenter)
+        .padding(start = 16.dp, end = 16.dp, bottom = if (main) dockClearance else 14.dp),
+        transitionSpec = {
+            (slideInVertically(spring(.78f, 520f)) { it / 2 } + fadeIn(tween(160))) togetherWith
+                (slideOutVertically(tween(160)) { it / 3 } + fadeOut(tween(130))) using SizeTransform(clip = false)
+        }) { value ->
+        if (value != null) {
+            val (message, payment) = value
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF28253F))
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .clickable {
+                    if (value == current) { store.feedback = ""; store.undo = null }
+                }.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val tick = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { tick.animateTo(1f, spring(.52f, 290f)) }
+                Box(Modifier.size(29.dp).graphicsLayer {
+                    scaleX = tick.value; scaleY = tick.value; rotationZ = (tick.value - 1f) * 28f
+                }.background(Color(0xFF61E6B7), CircleShape), contentAlignment = Alignment.Center) {
+                    Glyph("check", 18, Color(0xFF164232), 2.8f)
+                }
                 Space()
                 Column(Modifier.weight(1f)) {
                     Txt(message, 14, Color.White, 700, lines = 1)
-                    if (p != null) Txt(W("Следующая", "Next") + " · " + W.date(p.next, true), 12,
+                    if (payment != null) Txt(W("Следующая", "Next") + " · " + W.date(payment.next, true), 12,
                         Color(0xFFD8D6EA), 500, lines = 1, fit = true)
                 }
-                if (p != null) {
-                    Txt(W("Отменить", "Undo"), 14, Color(0xFFD1BFFF), 800,
-                        Modifier.clickable { undo(p) }.padding(6.dp, 8.dp))
+                if (payment != null) {
+                    Txt(W("Отменить", "Undo"), 14, C.style.darkInk, 800,
+                        Modifier.clickable(enabled = value == current) { undo(payment) }.padding(6.dp, 10.dp))
                 }
             }
         }

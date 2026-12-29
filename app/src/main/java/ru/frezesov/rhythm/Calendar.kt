@@ -59,14 +59,14 @@ private fun Grid(month: YearMonth, selected: LocalDate?, colors: Map<LocalDate, 
                             this.selected = active
                         }.clickable { choose(date) }, contentAlignment = Alignment.TopCenter) {
                             val background by animateColorAsState(when {
-                                active -> Color(0xFF7051EA)
+                                active -> C.style.middle
                                 date == today -> C.soft
                                 else -> Color.Transparent
                             }, tween(160))
                             Box(Modifier.size(31.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
                                 Txt(day.toString(), 14, when {
                                     active -> Color.White
-                                    date == today -> C.purple
+                                    date == today -> C.accent
                                     else -> C.ink
                                 }, 700)
                             }
@@ -92,7 +92,7 @@ fun PickDate(initial: LocalDate, close: () -> Unit, pick: (LocalDate) -> Unit) {
                 Grid(month, initial, emptyMap(), pick)
                 Line()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { pick(LocalDate.now()) }) { Txt(W("Сегодня", "Today"), 14, C.purple, 800) }
+                    TextButton(onClick = { pick(LocalDate.now()) }) { Txt(W("Сегодня", "Today"), 14, C.accent, 800) }
                     TextButton(onClick = close) { Txt(W("Отмена", "Cancel"), 14, C.subtle) }
                 }
             }
@@ -150,7 +150,7 @@ fun CalendarPage(ledger: Ledger, open: (Subscription) -> Unit) {
                 if (selected != null || month != now) {
                     TextButton(onClick = {
                         if (selected != null) selected = null else go(now)
-                    }) { Txt(if (selected != null) W("Весь месяц", "Full month") else W("Сегодня", "Today"), 13, C.purple, 700) }
+                    }) { Txt(if (selected != null) W("Весь месяц", "Full month") else W("Сегодня", "Today"), 13, C.accent, 700) }
                 }
             }
             Gap()
@@ -174,15 +174,18 @@ fun CalendarPage(ledger: Ledger, open: (Subscription) -> Unit) {
 
 @Composable
 fun Entry(s: Subscription, subtitle: String, value: Long, currency: Money, green: Boolean = false, tap: () -> Unit) {
+    val amount = W.amount(value, currency)
+    val stacked = compactRows || amount.length > 14
     Row(Modifier.fillMaxWidth().clickable(onClick = tap).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Logo(s.name, 39)
         Space()
         Column(Modifier.weight(1f)) {
-            Txt(s.name, 15, weight = 800, lines = 1)
+            Txt(s.name, 15, weight = 800, lines = if (stacked) 2 else 1)
             Txt(subtitle, 12, if (green) C.green else C.subtle, 600)
+            if (stacked) Txt(amount, 15, weight = 800, lines = 1, fit = true)
         }
         Space(5)
-        Txt(W.amount(value, currency), 15, weight = 800, modifier = Modifier.widthIn(max = 110.dp), lines = 1, fit = true)
+        if (!stacked) Txt(amount, 15, weight = 800, modifier = Modifier.widthIn(max = 110.dp), lines = 1, fit = true)
     }
 }
 
@@ -190,7 +193,7 @@ fun Entry(s: Subscription, subtitle: String, value: Long, currency: Money, green
 fun EmptyNote(icon: String, title: String, detail: String? = null) {
     Panel {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Glyph(icon, 31, C.purple)
+            Glyph(icon, 31, C.accent)
             Gap()
             Txt(title, 16, weight = 800, center = true)
             if (detail != null) {

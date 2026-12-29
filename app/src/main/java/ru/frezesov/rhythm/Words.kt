@@ -55,6 +55,9 @@ class Words(val en: Boolean) {
     fun count(n: Int) = if (en) "$n " + if (n == 1) "subscription" else "subscriptions"
         else "$n " + plural(n, "подписка", "подписки", "подписок")
 
+    fun payments(n: Int) = if (en) "$n " + if (n == 1) "payment" else "payments"
+        else "$n " + plural(n, "платёж", "платежа", "платежей")
+
     fun reminder(days: Int?): String = when (days) {
         null -> this("Как в настройках", "Use default")
         SILENT -> this("Выкл.", "Off")

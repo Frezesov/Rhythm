@@ -3,6 +3,7 @@ package ru.frezesov.rhythm
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,15 +28,17 @@ import java.time.YearMonth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 
-data class Palette(val dark: Boolean) {
+data class Palette(val dark: Boolean, val style: Accent = Accent.IRIS) {
     val bg = if (dark) Color(0xFF101016) else Color(0xFFF5F5FB)
     val panel = if (dark) Color(0xFF1E1E29) else Color.White
     val ink = if (dark) Color(0xFFF6F5FF) else Color(0xFF17162A)
     val subtle = if (dark) Color(0xFFA6A6BC) else Color(0xFF72738A)
     val line = if (dark) Color(0xFF31313F) else Color(0xFFE9E9F2)
-    val purple = if (dark) Color(0xFFAC99FF) else Color(0xFF6746E8)
-    val soft = if (dark) Color(0xFF322B4E) else Color(0xFFEDE9FF)
+    val accent = if (dark) style.darkInk else style.ink
+    val soft = lerp(panel, accent, if (dark) .19f else .105f)
     val red = if (dark) Color(0xFFFF8892) else Color(0xFFCF364F)
     val green = if (dark) Color(0xFF4BE1B0) else Color(0xFF058563)
     val orange = if (dark) Color(0xFFFFBE75) else Color(0xFFBA580D)
@@ -47,6 +50,7 @@ val LocalToday = compositionLocalOf { LocalDate.now() }
 val C @Composable get() = LocalColors.current
 val W @Composable get() = LocalWords.current
 val today @Composable get() = LocalToday.current
+val compactRows @Composable get() = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.17f
 
 @OptIn(ExperimentalTextApi::class)
 val manrope = FontFamily(*(4..8).map {
@@ -61,10 +65,10 @@ fun type(size: Int, color: Color, weight: Int) = TextStyle(
 
 @Composable
 fun Txt(text: String, size: Int = 15, color: Color = C.ink, weight: Int = 600, modifier: Modifier = Modifier,
-        lines: Int = Int.MAX_VALUE, center: Boolean = false, fit: Boolean = false) {
+        lines: Int = Int.MAX_VALUE, center: Boolean = false, fit: Boolean = false, minSize: Int = 10) {
     BasicText(text, modifier, type(size, color, weight).copy(textAlign = if (center) TextAlign.Center else TextAlign.Start),
         overflow = TextOverflow.Ellipsis, maxLines = lines,
-        autoSize = if (fit) TextAutoSize.StepBased(10.sp, size.sp, 1.sp) else null)
+        autoSize = if (fit && size > minSize) TextAutoSize.StepBased(minSize.sp, size.sp, 1.sp) else null)
 }
 
 private val outlines = mapOf(
@@ -124,8 +128,10 @@ fun Glyph(icon: String, size: Int = 22, color: Color = C.ink, thickness: Float =
 
 @Composable
 fun Round(icon: String, label: String, bg: Color = C.panel, tint: Color = C.ink, onTap: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(bg).semantics { contentDescription = label }
-        .clickable(role = Role.Button, onClick = onTap), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(Modifier.size(44.dp).pressScale(interaction, .88f).clip(CircleShape).background(bg)
+        .semantics { contentDescription = label }
+        .clickable(interactionSource = interaction, indication = LocalIndication.current, role = Role.Button, onClick = onTap), contentAlignment = Alignment.Center) {
         Glyph(icon, if (icon == "add") 26 else 21, tint, if (icon == "add") 2.4f else 2f)
     }
 }
@@ -143,12 +149,14 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 
 @Composable
 fun Action(label: String, icon: String? = null, secondary: Boolean = false, enabled: Boolean = true, tap: () -> Unit) {
-    val tint = if (secondary) C.purple else Color.White
-    Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp))
+    val tint = if (secondary) C.accent else Color.White
+    val interaction = remember { MutableInteractionSource() }
+    Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).pressScale(interaction, .972f).clip(RoundedCornerShape(18.dp))
         .alpha(if (enabled) 1f else .5f)
         .background(if (secondary) Brush.linearGradient(listOf(C.soft, C.soft)) else
-            Brush.horizontalGradient(listOf(Color(0xFF7857F9), Color(0xFF6241E6))))
-        .clickable(enabled, role = Role.Button, onClick = tap).padding(10.dp), contentAlignment = Alignment.Center) {
+            Brush.horizontalGradient(listOf(C.style.middle, C.style.ink)))
+        .clickable(interactionSource = interaction, indication = LocalIndication.current,
+            enabled = enabled, role = Role.Button, onClick = tap).padding(10.dp), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Glyph(icon, 22, tint, 2.5f); Space(8) }
             Txt(label, 16, tint, 800, lines = 1, fit = true)
@@ -158,13 +166,22 @@ fun Action(label: String, icon: String? = null, secondary: Boolean = false, enab
 
 @Composable
 fun Segments(options: List<String>, index: Int, choose: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.line).padding(4.dp)) {
-        options.forEachIndexed { i, label ->
-            val selected = i == index
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                .background(if (selected) C.panel else Color.Transparent)
-                .clickable { choose(i) }.padding(horizontal = 4.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Txt(label, 14, if (selected) C.ink else C.subtle, 700, lines = 1, fit = true)
+    val position by animateFloatAsState(index.toFloat(), spring(.82f, 560f))
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.line).padding(4.dp)) {
+        Box(Modifier.matchParentSize()) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(1f / options.size)
+                .graphicsLayer { translationX = position * size.width }
+                .background(C.panel, RoundedCornerShape(13.dp)))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            options.forEachIndexed { i, label ->
+                val active = i == index
+                val ink by animateColorAsState(if (active) C.ink else C.subtle)
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).semantics { selected = active }
+                    .clickable(role = Role.Tab) { choose(i) }.padding(horizontal = 4.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center) {
+                    Txt(label, 14, ink, 700, lines = 1, fit = true)
+                }
             }
         }
     }
@@ -188,10 +205,10 @@ fun Label(label: String) {
 fun MenuRow(icon: String, text: String, detail: String = "", color: Color = C.ink, onTap: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onTap).padding(horizontal = 16.dp, vertical = 17.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Glyph(icon, 20, if (color == C.ink) C.purple else color)
+        Glyph(icon, 20, if (color == C.ink) C.accent else color)
         Space()
         Txt(text, 15, color, 700, Modifier.weight(1f))
-        if (detail.isNotEmpty()) { Space(4); Txt(detail, 14, C.subtle) }
+        if (detail.isNotEmpty()) { Space(4); Txt(detail, 14, C.subtle, modifier = Modifier.widthIn(max = 160.dp), lines = 2, fit = true) }
         Space(5)
         Glyph("go", 16, C.subtle)
     }
@@ -205,5 +222,5 @@ fun Confirm(title: String, body: String, action: String, cancel: () -> Unit, acc
     AlertDialog(onDismissRequest = cancel, containerColor = C.panel, title = { Txt(title, 20, weight = 800) },
         text = { Txt(body, 15, C.subtle) },
         confirmButton = { TextButton(onClick = accept) { Txt(action, 15, C.red, 800) } },
-        dismissButton = { TextButton(onClick = cancel) { Txt(W("Отмена", "Cancel"), 15, C.purple, 700) } })
+        dismissButton = { TextButton(onClick = cancel) { Txt(W("Отмена", "Cancel"), 15, C.accent, 700) } })
 }

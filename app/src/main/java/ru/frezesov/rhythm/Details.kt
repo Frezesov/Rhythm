@@ -77,7 +77,7 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                     Gap()
                     Panel {
                         Row(Modifier.padding(16.dp)) {
-                            Glyph("note", 19, C.purple)
+                            Glyph("note", 19, C.accent)
                             Space()
                             Txt(s.note, 14, C.ink, 500)
                         }
@@ -102,7 +102,7 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                     }
                     Txt(W.amount(p.price, p.money), 15, C.green, 800, Modifier.widthIn(max = 107.dp), lines = 1, fit = true)
                     if (i == 0 && p.canUndo(s)) {
-                        Round("undo", W("Отменить оплату", "Undo payment"), tint = C.purple) { confirm = "undo" }
+                        Round("undo", W("Отменить оплату", "Undo payment"), tint = C.accent) { confirm = "undo" }
                     }
                 }
             }
@@ -123,7 +123,7 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
 @Composable
 fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appearance: (Int) -> Unit,
              archive: () -> Unit, reminders: ReminderSettings, openReminders: () -> Unit,
-             backup: () -> Unit, back: () -> Unit) {
+             backup: () -> Unit, changeAccent: (Accent) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Bar(W("Настройки", "Settings"), back)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -132,6 +132,9 @@ fun Settings(lang: Int, theme: Int, count: Int, language: (Int) -> Unit, appeara
             Gap(24)
             Label(W("Оформление", "Appearance"))
             Segments(listOf(W("Система", "System"), W("Светлое", "Light"), W("Тёмное", "Dark")), theme, appearance)
+            Gap(18)
+            Label(W("Цвет", "Accent color") + " · " + W(C.style.ru, C.style.en))
+            AccentChooser(C.style, changeAccent)
             Gap(24)
             Panel {
                 MenuRow("bell", W("Напоминания", "Reminders"), W.reminder(reminders.days), onTap = openReminders)

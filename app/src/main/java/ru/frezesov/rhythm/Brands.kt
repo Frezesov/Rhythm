@@ -99,7 +99,7 @@ fun String.limited(max: Int): String {
 @Composable
 fun Logo(name: String, size: Int = 44, modifier: Modifier = Modifier) {
     val b = remember(name) { brand(name) }
-    val color = if (name.isBlank()) C.purple else b.bg
+    val color = if (name.isBlank()) C.accent else b.bg
     Box(modifier.size(size.dp).background(Brush.linearGradient(listOf(
         lerp(color, Color.White, .12f), color
     )), RoundedCornerShape((size * .30f).dp)), contentAlignment = Alignment.Center) {

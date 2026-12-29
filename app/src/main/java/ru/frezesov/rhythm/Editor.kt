@@ -48,7 +48,7 @@ fun Field(value: String, hint: String, set: (String) -> Unit, modifier: Modifier
                 imeAction = if (amount || search) ImeAction.Done else ImeAction.Next
             ),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-            cursorBrush = SolidColor(C.purple),
+            cursorBrush = SolidColor(C.accent),
             decorationBox = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Txt(hint, if (amount) 20 else 15, C.subtle, 500, lines = 1, fit = true)
@@ -69,8 +69,8 @@ fun Choice(title: String, choices: List<String>, index: Int, close: () -> Unit, 
                 items(choices.size) { i ->
                     Row(Modifier.fillMaxWidth().clickable { choose(i) }.padding(20.dp, 15.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Txt(choices[i], 16, if (index == i) C.purple else C.ink, 700, Modifier.weight(1f))
-                        if (i == index) Glyph("check", 20, C.purple)
+                        Txt(choices[i], 16, if (index == i) C.accent else C.ink, 700, Modifier.weight(1f))
+                        if (i == index) Glyph("check", 20, C.accent)
                     }
                 }
             }
@@ -123,9 +123,9 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 Txt(W("Популярные", "Popular"), 14, C.subtle, 700, Modifier.weight(1f).padding(start = 4.dp))
                 Row(Modifier.clip(CircleShape).clickable { picker = "brands" }.padding(7.dp, 9.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Txt(W("Все сервисы", "All services"), 14, C.purple, 700)
+                    Txt(W("Все сервисы", "All services"), 14, C.accent, 700)
                     Space(4)
-                    Glyph("go", 14, C.purple, 2.4f)
+                    Glyph("go", 14, C.accent, 2.4f)
                 }
             }
             Gap(3)
@@ -151,9 +151,9 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
             }, amount = true, trailing = {
                 Row(Modifier.clip(CircleShape).background(C.soft).clickable { picker = "money" }.padding(12.dp, 9.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Txt("${money.symbol}  ${money.name}", 14, C.purple, 800)
+                    Txt("${money.symbol}  ${money.name}", 14, C.accent, 800)
                     Space(7)
-                    Glyph("down", 15, C.purple)
+                    Glyph("down", 15, C.accent)
                 }
             })
             Gap(18)
