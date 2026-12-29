@@ -49,7 +49,8 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                         Logo(s.name, 62)
                         Gap(10)
                         Txt(s.name, 23, weight = 800, center = true)
-                        if (s.plan.isNotBlank()) Txt(s.plan, 15, C.subtle, 600, center = true)
+                        Txt(listOf(s.plan, W.category(s.group)).filter { it.isNotBlank() }.joinToString(" · "),
+                            14, C.subtle, 600, center = true)
                         Gap(14)
                         Txt(W.amount(s.price, s.money), 30, weight = 800, lines = 1, fit = true)
                         Txt(W.cycle(s.cycle), 14, C.subtle, 600)
@@ -72,6 +73,16 @@ fun Details(s: Subscription, ledger: Ledger, back: () -> Unit, edit: () -> Unit,
                 Gap()
                 if (!s.archived) Action(W("Отметить оплату", "Mark as paid"), "check", tap = pay)
                 else Action(W("Восстановить", "Restore"), "undo", tap = archive)
+                if (s.note.isNotBlank()) {
+                    Gap()
+                    Panel {
+                        Row(Modifier.padding(16.dp)) {
+                            Glyph("note", 19, C.purple)
+                            Space()
+                            Txt(s.note, 14, C.ink, 500)
+                        }
+                    }
+                }
                 Gap(22)
                 Txt(W("История оплат", "Payment history"), 18, weight = 800, modifier = Modifier.padding(start = 4.dp))
                 Gap(9)

@@ -34,8 +34,8 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.window.Dialog
 
 @Composable
-private fun Field(value: String, hint: String, set: (String) -> Unit, modifier: Modifier = Modifier,
-                  amount: Boolean = false, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+fun Field(value: String, hint: String, set: (String) -> Unit, modifier: Modifier = Modifier,
+                  amount: Boolean = false, search: Boolean = false, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     val focus = LocalFocusManager.current
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(C.panel).padding(14.dp, 0.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -44,8 +44,8 @@ private fun Field(value: String, hint: String, set: (String) -> Unit, modifier: 
             .padding(vertical = 15.dp), singleLine = true, textStyle = type(if (amount) 20 else 16, C.ink, 700),
             keyboardOptions = KeyboardOptions(
                 keyboardType = if (amount) KeyboardType.Decimal else KeyboardType.Text,
-                capitalization = if (amount) KeyboardCapitalization.None else KeyboardCapitalization.Words,
-                imeAction = if (amount) ImeAction.Done else ImeAction.Next
+                capitalization = if (amount || search) KeyboardCapitalization.None else KeyboardCapitalization.Words,
+                imeAction = if (amount || search) ImeAction.Done else ImeAction.Next
             ),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
             cursorBrush = SolidColor(C.purple),
@@ -60,7 +60,7 @@ private fun Field(value: String, hint: String, set: (String) -> Unit, modifier: 
 }
 
 @Composable
-private fun Choice(title: String, choices: List<String>, index: Int, close: () -> Unit, choose: (Int) -> Unit) {
+fun Choice(title: String, choices: List<String>, index: Int, close: () -> Unit, choose: (Int) -> Unit) {
     Dialog(onDismissRequest = close) {
         Panel {
             Txt(title, 19, weight = 800, modifier = Modifier.padding(19.dp))
@@ -78,41 +78,6 @@ private fun Choice(title: String, choices: List<String>, index: Int, close: () -
     }
 }
 
-private fun Brand.localized(w: Words) = when {
-    w.en && name == "Яндекс" -> copy(name = "Yandex", plan = "Plus")
-    w.en && name == "VK" -> copy(plan = "Music")
-    else -> this
-}
-
-@Composable
-private fun Catalog(cancel: () -> Unit, use: (Brand) -> Unit) {
-    var search by rememberSaveable { mutableStateOf("") }
-    BackHandler(onBack = cancel)
-    Column(Modifier.fillMaxSize()) {
-        Bar(W("Выбрать сервис", "Choose a service"), cancel)
-        Column(Modifier.padding(16.dp, 4.dp)) {
-            Field(search, W("Поиск", "Search"), { search = it }, leading = { Glyph("search", color = C.subtle) })
-            Gap()
-            LazyColumn(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.panel)) {
-                val query = search.trim()
-                items(brands.filter { it.name.contains(query, true) || it.plan.contains(query, true) ||
-                    (it.name == "Яндекс" && "Yandex".contains(query, true)) }) {
-                    val b = it.localized(W)
-                    Row(Modifier.fillMaxWidth().clickable { use(b) }.padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Logo(b.name, 37)
-                        Space(12)
-                        Txt(b.name, 15, weight = 800, modifier = Modifier.weight(1f))
-                        Txt(b.plan, 13, C.subtle)
-                    }
-                }
-                if (query.isNotBlank()) item {
-                    MenuRow("add", W("Свой вариант", "Use custom name") + " «$query»") { use(Brand(query, "", Color.Transparent)) }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -> Unit,
            alerts: ReminderControls, save: (Subscription) -> Unit) {
@@ -122,20 +87,28 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
     var money by rememberSaveable { mutableStateOf(old?.money ?: defaultCurrency) }
     var cycle by rememberSaveable { mutableStateOf(old?.cycle ?: Cycle.MONTH) }
     var due by rememberSaveable { mutableStateOf(old?.due ?: LocalDate.now()) }
+    var category by rememberSaveable { mutableStateOf(old?.category) }
+    var note by rememberSaveable { mutableStateOf(old?.note.orEmpty()) }
     var reminder by rememberSaveable { mutableStateOf(old?.reminder) }
     var picker by rememberSaveable { mutableStateOf("") }
     var validate by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val words = W
     val use: (Brand) -> Unit = {
-        val b = it.localized(words)
-        name = b.name.take(60)
-        plan = b.plan
+        name = it.title(words).limited(60)
+        plan = it.tariff(words)
         picker = ""
         focus.clearFocus()
     }
     when (picker) {
-        "brands" -> return Catalog({ picker = "" }, use)
+        "brands" -> return Catalog({ picker = "" }, use) { custom, chosen ->
+            name = custom
+            category = chosen
+            plan = ""
+            picker = ""
+            focus.clearFocus()
+        }
+        "category" -> CategoryPicker(name, category, { picker = "" }) { category = it; picker = "" }
         "date" -> PickDate(due, { picker = "" }) { due = it; picker = "" }
         "money" -> Choice(W("Валюта", "Currency"), Money.entries.map { "${it.symbol}   ${it.name}" },
             money.ordinal, { picker = "" }) { money = Money.entries[it]; picker = "" }
@@ -159,18 +132,18 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 brands.take(10).forEach {
-                    val b = it.localized(W)
-                    Logo(b.name, 45, Modifier.clip(RoundedCornerShape(14.dp)).semantics {
-                        contentDescription = b.name + " " + b.plan
-                    }.clickable { use(b) })
+                    val service = it
+                    Logo(service.name, 45, Modifier.clip(RoundedCornerShape(14.dp)).semantics {
+                        contentDescription = service.title(words) + " " + service.tariff(words)
+                    }.clickable { use(service) })
                 }
             }
             Gap(21)
             Label(W("Сервис и тариф", "Service and plan"))
-            Field(name, W("Название сервиса", "Service name"), { name = it.take(60) },
+            Field(name, W("Название сервиса", "Service name"), { name = it.limited(60) },
                 leading = { Logo(name, 29) })
             Gap(9)
-            Field(plan, W("Тариф (необязательно)", "Plan (optional)"), { plan = it.take(60) })
+            Field(plan, W("Тариф (необязательно)", "Plan (optional)"), { plan = it.limited(60) })
             Gap(18)
             Label(W("Сумма платежа", "Payment amount"))
             Field(price, if (W.en) "0.00" else "0,00", {
@@ -192,6 +165,14 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 Line()
                 ReminderRow(reminder, alerts) { reminder = it }
             }
+            Gap(18)
+            Label(W("Дополнительно", "More options"))
+            Panel {
+                val group = category ?: knownBrand(name)?.category ?: Category.OTHER
+                MenuRow(group.icon, W("Категория", "Category"), W.category(group)) { picker = "category" }
+                Line()
+                NoteField(note) { note = it.limited(500) }
+            }
             Gap()
             if (validate && (amount == null || name.isBlank())) {
                 Txt(if (name.isBlank()) W("Введи название сервиса", "Enter a service name")
@@ -212,7 +193,7 @@ fun Editor(old: Subscription?, defaultCurrency: Money, busy: Boolean, back: () -
                 if (name.isNotBlank() && amount != null) {
                     val anchor = if (old != null && due == old.due && cycle == old.cycle) old.anchor else due.dayOfMonth
                     save(Subscription(old?.id ?: 0L, name.trim(), plan.trim(), amount, money, cycle, due, anchor,
-                        archived = old?.archived == true, reminder = reminder, category = old?.category, note = old?.note.orEmpty()))
+                        archived = old?.archived == true, reminder = reminder, category = category, note = note.trim()))
                 }
             }
         }
